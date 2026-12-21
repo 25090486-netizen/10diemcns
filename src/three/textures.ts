@@ -261,13 +261,13 @@ export function createProceduralTextures(
   pCtx.strokeRect(62, 62, 900, 900);
 
   // Letter copy (sharp Vietnamese serif script)
-  pCtx.fillStyle = '#4e2522';
+  pCtx.fillStyle = '#000000';
   pCtx.textAlign = 'center';
   pCtx.font = 'italic 52px "Cormorant Garamond", Georgia, serif';
   pCtx.fillText('Kính gửi Thầy / Cô,', 512, 185);
 
   pCtx.font = 'italic 34px "Cormorant Garamond", Georgia, serif';
-  pCtx.fillStyle = '#5a302b';
+  pCtx.fillStyle = '#000000';
   const lines = [
     'Từng góc nhỏ trong trang web này',
     'đều được em gói ghém bằng cả',
@@ -285,14 +285,14 @@ export function createProceduralTextures(
     pCtx.fillText(line, 512, 278 + idx * 48);
   });
 
-  pCtx.strokeStyle = 'rgba(158, 23, 52, 0.36)';
+  pCtx.strokeStyle = 'rgba(0, 0, 0, 0.35)';
   pCtx.lineWidth = 2.2;
   pCtx.beginPath();
   pCtx.moveTo(312, 818);
   pCtx.lineTo(712, 818);
   pCtx.stroke();
 
-  pCtx.fillStyle = '#8d1934';
+  pCtx.fillStyle = '#000000';
   pCtx.font = 'italic 46px "Cormorant Garamond", Georgia, serif';
   pCtx.fillText('Thân mến, học trò nhỏ', 512, 892);
 

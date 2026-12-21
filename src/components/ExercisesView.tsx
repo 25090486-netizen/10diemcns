@@ -32,6 +32,27 @@ import {
   saveCabinetTitle,
   type StoredExerciseFile,
 } from '../utils/exerciseStorage';
+import {
+  FIXED_CABINET_FILES,
+  FIXED_CABINET_TITLES,
+} from '../data/cabinetFiles';
+import { assetUrl } from '../utils/assetUrl';
+
+type CabinetDisplayFile =
+  | (StoredExerciseFile & { url?: undefined; isFixed?: false })
+  | {
+      id: string;
+      cabinetId: number;
+      name: string;
+      type: string;
+      size: number;
+      createdAt: number;
+      url: string;
+      isFixed: true;
+      blob?: undefined;
+    };
+
+const IS_CABINETS_LOCKED = FIXED_CABINET_FILES.length > 0;
 
 const CABINET_IDS = [1, 2, 3, 4, 5, 6, 7] as const;
 const NOTES_STORAGE_KEY = 'valentime_cabinet_notes_v1';
@@ -194,7 +215,7 @@ export function ExercisesView({ locale }: ExercisesViewProps) {
   }, []);
 
   const filesByCabinet = useMemo(() => {
-    const grouped: Record<number, StoredExerciseFile[]> = {
+    const grouped: Record<number, CabinetDisplayFile[]> = {
       1: [],
       2: [],
       3: [],
@@ -203,9 +224,20 @@ export function ExercisesView({ locale }: ExercisesViewProps) {
       6: [],
       7: [],
     };
-    for (const f of files) {
+    FIXED_CABINET_FILES.forEach((f, idx) => {
       if (grouped[f.cabinetId]) {
-        grouped[f.cabinetId].push(f);
+        grouped[f.cabinetId].push({
+          ...f,
+          createdAt: idx,
+          isFixed: true,
+        });
+      }
+    });
+    if (!IS_CABINETS_LOCKED) {
+      for (const f of files) {
+        if (grouped[f.cabinetId]) {
+          grouped[f.cabinetId].push(f);
+        }
       }
     }
     return grouped;
@@ -227,6 +259,28 @@ export function ExercisesView({ locale }: ExercisesViewProps) {
     const isText =
       mime.startsWith('text/') ||
       /\.(txt|md|json|csv|js|ts|tsx|html|css)$/i.test(previewFile.name);
+
+    if (previewFile.isFixed) {
+      const resolved = assetUrl(previewFile.url);
+      if (isText) {
+        let cancelled = false;
+        void fetch(resolved)
+          .then((res) => (res.ok ? res.text() : ''))
+          .then((txt) => {
+            if (!cancelled) setPreviewText(txt.slice(0, 12000));
+          })
+          .catch(() => {
+            if (!cancelled) setPreviewText('');
+          });
+        setPreviewUrl(null);
+        return () => {
+          cancelled = true;
+        };
+      }
+      setPreviewUrl(resolved);
+      setPreviewText(null);
+      return;
+    }
 
     if (isText) {
       let cancelled = false;
@@ -302,7 +356,9 @@ export function ExercisesView({ locale }: ExercisesViewProps) {
     e.preventDefault();
     e.stopPropagation();
     setDragOverCabinet(null);
-    void handleAddFiles(cabinetId, e.dataTransfer.files);
+    if (!IS_CABINETS_LOCKED) {
+      void handleAddFiles(cabinetId, e.dataTransfer.files);
+    }
     setSelectedCabinetId(cabinetId);
     setOpenCabinetId(cabinetId);
     setModalTab('preview');
@@ -312,7 +368,7 @@ export function ExercisesView({ locale }: ExercisesViewProps) {
     e.preventDefault();
     e.stopPropagation();
     setDragOverCabinet(null);
-    if (openCabinetId !== null) {
+    if (!IS_CABINETS_LOCKED && openCabinetId !== null) {
       void handleAddFiles(openCabinetId, e.dataTransfer.files);
     }
   };
@@ -325,7 +381,14 @@ export function ExercisesView({ locale }: ExercisesViewProps) {
     }
   };
 
-  const handleDownload = (file: StoredExerciseFile) => {
+  const handleDownload = (file: CabinetDisplayFile) => {
+    if (file.isFixed) {
+      const a = document.createElement('a');
+      a.href = assetUrl(file.url);
+      a.download = file.name;
+      a.click();
+      return;
+    }
     const url = URL.createObjectURL(file.blob);
     const a = document.createElement('a');
     a.href = url;
@@ -382,6 +445,12 @@ export function ExercisesView({ locale }: ExercisesViewProps) {
   };
 
   const getTitle = (id: number) => {
+    const fixed = FIXED_CABINET_TITLES[id as 1 | 2 | 3 | 4 | 5 | 6 | 7];
+    if (typeof fixed === 'string' && fixed.trim().length > 0) return fixed;
+    if (fixed && typeof fixed === 'object') {
+      const localized = fixed[locale];
+      if (localized && localized.trim().length > 0) return localized;
+    }
     const val = customTitles[id];
     return val && val.trim().length > 0 ? val : t.defaultTitle(id);
   };
@@ -553,28 +622,36 @@ export function ExercisesView({ locale }: ExercisesViewProps) {
                     className="w-5 h-5 fill-[#b82040] text-[#e6b85c] shrink-0"
                     strokeWidth={1.5}
                   />
-                  <input
-                    type="text"
-                    maxLength={32}
-                    aria-label={t.renameLabel}
-                    value={customTitles[openCabinetId] ?? ''}
-                    placeholder={t.defaultTitle(openCabinetId)}
-                    onChange={(e) =>
-                      handleTitleChange(openCabinetId, e.target.value)
-                    }
-                    className="font-display text-2xl sm:text-3xl font-medium bg-transparent text-[#f8f1e7] placeholder:text-[#f8f1e7]/80 border-b border-transparent focus:border-[#e6b85c]/60 focus:outline-none min-w-0 flex-1"
-                  />
+                  {IS_CABINETS_LOCKED ? (
+                    <h3 className="font-display text-2xl sm:text-3xl font-medium text-[#f8f1e7] truncate flex-1">
+                      {getTitle(openCabinetId)}
+                    </h3>
+                  ) : (
+                    <input
+                      type="text"
+                      maxLength={32}
+                      aria-label={t.renameLabel}
+                      value={customTitles[openCabinetId] ?? ''}
+                      placeholder={t.defaultTitle(openCabinetId)}
+                      onChange={(e) =>
+                        handleTitleChange(openCabinetId, e.target.value)
+                      }
+                      className="font-display text-2xl sm:text-3xl font-medium bg-transparent text-[#f8f1e7] placeholder:text-[#f8f1e7]/80 border-b border-transparent focus:border-[#e6b85c]/60 focus:outline-none min-w-0 flex-1"
+                    />
+                  )}
                 </div>
 
                 <div className="flex items-center gap-3 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => fileInputRef.current?.click()}
-                    className="inline-flex items-center gap-2 px-4 py-2 text-[13px] font-medium bg-[#e6b85c] text-[#14040a] hover:bg-[#f5d896] transition-colors cursor-pointer whitespace-nowrap shrink-0"
-                  >
-                    <Upload className="w-3.5 h-3.5" />
-                    <span>{t.uploadButton}</span>
-                  </button>
+                  {!IS_CABINETS_LOCKED && (
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      className="inline-flex items-center gap-2 px-4 py-2 text-[13px] font-medium bg-[#e6b85c] text-[#14040a] hover:bg-[#f5d896] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                    >
+                      <Upload className="w-3.5 h-3.5" />
+                      <span>{t.uploadButton}</span>
+                    </button>
+                  )}
                   <button
                     type="button"
                     aria-label={t.close}
@@ -584,13 +661,15 @@ export function ExercisesView({ locale }: ExercisesViewProps) {
                     <X className="w-4 h-4" />
                   </button>
                 </div>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  multiple
-                  onChange={handleInputChange}
-                  className="hidden"
-                />
+                {!IS_CABINETS_LOCKED && (
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    multiple
+                    onChange={handleInputChange}
+                    className="hidden"
+                  />
+                )}
               </div>
 
               {/* Body: Split file list & preview / per-cabinet feedback */}
@@ -598,16 +677,27 @@ export function ExercisesView({ locale }: ExercisesViewProps) {
                 {/* Left: File List */}
                 <div className="md:col-span-5 border-b md:border-b-0 md:border-r border-[#e6b85c]/15 overflow-y-auto dock-scroll p-4 space-y-2">
                   {activeFiles.length === 0 ? (
-                    <button
-                      type="button"
-                      onClick={() => fileInputRef.current?.click()}
-                      className="w-full h-full min-h-[180px] flex flex-col items-center justify-center gap-2.5 p-6 text-center border border-dashed border-[#e6b85c]/30 text-[#c8b6a6] hover:border-[#e6b85c]/70 hover:text-[#f8f1e7] transition-colors cursor-pointer"
-                    >
-                      <Upload className="w-6 h-6 text-[#e6b85c]" />
-                      <span className="text-[13px] leading-relaxed">
-                        {t.emptyCabinet}
-                      </span>
-                    </button>
+                    IS_CABINETS_LOCKED ? (
+                      <div className="w-full h-full min-h-[180px] flex flex-col items-center justify-center gap-2.5 p-6 text-center border border-[#e6b85c]/20 text-[#c8b6a6]">
+                        <FileText className="w-6 h-6 text-[#e6b85c]/60" />
+                        <span className="text-[13px] leading-relaxed">
+                          {locale === 'vi'
+                            ? 'Ngăn này chưa có tệp.'
+                            : 'No files in this cabinet.'}
+                        </span>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => fileInputRef.current?.click()}
+                        className="w-full h-full min-h-[180px] flex flex-col items-center justify-center gap-2.5 p-6 text-center border border-dashed border-[#e6b85c]/30 text-[#c8b6a6] hover:border-[#e6b85c]/70 hover:text-[#f8f1e7] transition-colors cursor-pointer"
+                      >
+                        <Upload className="w-6 h-6 text-[#e6b85c]" />
+                        <span className="text-[13px] leading-relaxed">
+                          {t.emptyCabinet}
+                        </span>
+                      </button>
+                    )
                   ) : (
                     activeFiles.map((file) => {
                       const Icon = getFileIcon(file.type);
@@ -650,15 +740,17 @@ export function ExercisesView({ locale }: ExercisesViewProps) {
                             >
                               <Download className="w-3.5 h-3.5" />
                             </button>
-                            <button
-                              type="button"
-                              onClick={() => void handleDelete(file.id)}
-                              aria-label={t.delete}
-                              title={t.delete}
-                              className="p-1.5 text-[#c8b6a6] hover:text-[#f29cb0] cursor-pointer"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
+                            {!file.isFixed && (
+                              <button
+                                type="button"
+                                onClick={() => void handleDelete(file.id)}
+                                aria-label={t.delete}
+                                title={t.delete}
+                                className="p-1.5 text-[#c8b6a6] hover:text-[#f29cb0] cursor-pointer"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            )}
                           </div>
                         </div>
                       );

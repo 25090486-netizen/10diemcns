@@ -19,6 +19,10 @@ import {
   loadCabinetMeta,
 } from './exerciseStorage';
 import { loadFilmMemories, type FilmFilterId, type StoredFilmMemory } from './filmStorage';
+import {
+  FIXED_CABINET_FILES,
+  FIXED_CABINET_TITLES,
+} from '../data/cabinetFiles';
 
 const PAGE_W = 1240;
 const PAGE_H = 1754;
@@ -850,8 +854,21 @@ export async function exportWebsitePdf(
       const boxW = PAGE_W - MARGIN * 2;
 
       for (let id = 1; id <= 7; id += 1) {
-        const title = cabinetMeta[id] || DEFAULT_CABINET_NAMES[locale][id];
-        const files = cabinetFiles.filter((f) => f.cabinetId === id);
+        const fixedTitle =
+          FIXED_CABINET_TITLES[id as 1 | 2 | 3 | 4 | 5 | 6 | 7];
+        const resolvedFixedTitle =
+          typeof fixedTitle === 'string'
+            ? fixedTitle
+            : fixedTitle?.[locale];
+        const title =
+          (resolvedFixedTitle && resolvedFixedTitle.trim()) ||
+          cabinetMeta[id] ||
+          DEFAULT_CABINET_NAMES[locale][id];
+        const fixedFiles = FIXED_CABINET_FILES.filter((f) => f.cabinetId === id);
+        const files =
+          FIXED_CABINET_FILES.length > 0
+            ? fixedFiles
+            : cabinetFiles.filter((f) => f.cabinetId === id);
         const notes = cabinetNotes[String(id)] ?? [];
         const cardH = 166;
 
@@ -960,7 +977,7 @@ export async function exportWebsitePdf(
       ctx.strokeRect(lx + 20, ly + 20, lw - 40, lh - 40);
 
       ctx.textAlign = 'center';
-      ctx.fillStyle = '#8a5d34';
+      ctx.fillStyle = '#000000';
       ctx.font = '600 16px "Plus Jakarta Sans", sans-serif';
       ctx.fillText(
         isVi ? 'BỨC THƯ NHỎ GỬI THẦY / CÔ' : 'A SMALL NOTE TO MY INSTRUCTOR',
@@ -968,11 +985,11 @@ export async function exportWebsitePdf(
         ly + 82,
       );
 
-      ctx.fillStyle = '#4e2522';
+      ctx.fillStyle = '#000000';
       ctx.font = 'italic 44px "Cormorant Garamond", Georgia, serif';
       ctx.fillText(isVi ? 'Kính gửi Thầy / Cô,' : 'Dear Instructor,', PAGE_W / 2, ly + 150);
 
-      ctx.fillStyle = '#5a302b';
+      ctx.fillStyle = '#000000';
       ctx.font = 'italic 30px "Cormorant Garamond", Georgia, serif';
       const letterBody = isVi
         ? 'Từng góc nhỏ trong trang web này đều được em gói ghém bằng cả sự chỉn chu, lòng biết ơn và chút mơ mộng của riêng mình.\n\nCảm ơn Thầy / Cô đã dành thời gian lắng nghe, xem qua từng trang kỷ niệm và bài tập của em. Nếu có một điều ước thật khẽ cho bài thi kết thúc học phần này, em chỉ mong công sức nhỏ bé ấy sẽ chạm được tới sự yêu mến của Thầy / Cô — và được ưu ái bằng một con điểm thật tròn trịa, rực rỡ ạ!'
@@ -983,14 +1000,14 @@ export async function exportWebsitePdf(
         ctx.fillText(line, PAGE_W / 2, ly + 224 + i * 44);
       });
 
-      ctx.strokeStyle = 'rgba(158, 23, 52, 0.35)';
+      ctx.strokeStyle = 'rgba(0, 0, 0, 0.35)';
       ctx.lineWidth = 1.5;
       ctx.beginPath();
       ctx.moveTo(PAGE_W / 2 - 120, ly + lh - 120);
       ctx.lineTo(PAGE_W / 2 + 120, ly + lh - 120);
       ctx.stroke();
 
-      ctx.fillStyle = '#8d1934';
+      ctx.fillStyle = '#000000';
       ctx.font = 'italic 36px "Cormorant Garamond", Georgia, serif';
       ctx.fillText(
         isVi ? 'Thân mến, học trò nhỏ luôn trân quý' : 'With warm gratitude, your student',

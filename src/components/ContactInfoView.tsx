@@ -289,24 +289,24 @@ export function ContactInfoView({
               type="button"
               onClick={() => setLetterOpen(false)}
               aria-label={t.close}
-              className="absolute top-3.5 right-3.5 w-7 h-7 rounded-full flex items-center justify-center text-[#5e342d] hover:bg-[#8d1934]/12 transition-colors cursor-pointer"
+              className="absolute top-3.5 right-3.5 w-7 h-7 rounded-full flex items-center justify-center text-black hover:bg-black/10 transition-colors cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
 
-            <div className="text-[11px] tracking-[0.2em] uppercase text-[#8a5d34] mb-3">
+            <div className="text-[11px] tracking-[0.2em] uppercase text-black mb-3">
               {t.letterTitle}
             </div>
-            <h3 className="font-display italic text-3xl text-[#4e2522] mb-4">
+            <h3 className="font-display italic text-3xl text-black mb-4">
               {t.letterSalutation}
             </h3>
-            <div className="space-y-3 font-display italic text-[20px] leading-relaxed text-[#5a302b]">
+            <div className="space-y-3 font-display italic text-[20px] leading-relaxed text-black">
               {t.letterParagraphs.map((para, idx) => (
                 <p key={idx}>{para}</p>
               ))}
             </div>
-            <div className="w-36 h-px bg-[#9e1734]/35 mx-auto my-5" />
-            <p className="font-display italic text-2xl text-[#8d1934]">
+            <div className="w-36 h-px bg-black/35 mx-auto my-5" />
+            <p className="font-display italic text-2xl text-black">
               {t.letterSign}
             </p>
           </div>
