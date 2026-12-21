@@ -8,6 +8,7 @@ import {
 } from 'react';
 import { Calendar, Camera, Film, X } from 'lucide-react';
 import type { UiLocale } from '../types/valentime';
+import { assetUrl } from '../utils/assetUrl';
 import {
   loadFilmMemories,
   type FilmFilterId,
@@ -135,7 +136,7 @@ export function FilmReelView({ locale }: FilmReelViewProps) {
 
   const getMemoryImageSrc = useCallback(
     (mem: StoredFilmMemory): string | null =>
-      blobUrls[mem.id] ?? mem.defaultImage ?? null,
+      blobUrls[mem.id] ?? (mem.defaultImage ? assetUrl(mem.defaultImage) : null),
     [blobUrls],
   );
 

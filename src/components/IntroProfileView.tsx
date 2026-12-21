@@ -1,6 +1,7 @@
 import { useMemo, useState, type CSSProperties } from 'react';
 import { Sparkles, X } from 'lucide-react';
 import type { UiLocale } from '../types/valentime';
+import { assetUrl } from '../utils/assetUrl';
 
 const POSES_KEY = 'valentime_intro_poses_v2';
 
@@ -267,7 +268,7 @@ export function IntroProfileView({ locale }: IntroProfileViewProps) {
                   aria-expanded={isSelected}
                 >
                   <img
-                    src={pose.image}
+                    src={assetUrl(pose.image)}
                     alt={title}
                     draggable={false}
                     style={{

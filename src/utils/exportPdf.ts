@@ -12,6 +12,7 @@ import {
   type HeartConfig,
   type UiLocale,
 } from '../types/valentime';
+import { assetUrl } from './assetUrl';
 import {
   formatFileSize,
   loadAllCabinetFiles,
@@ -496,7 +497,7 @@ export async function exportWebsitePdf(
 
     // Preload images
     const heartImg = await loadImage(heartSnapshotDataUrl ?? null);
-    const poseImgs = await Promise.all(poses.map((p) => loadImage(p.image)));
+    const poseImgs = await Promise.all(poses.map((p) => loadImage(assetUrl(p.image))));
     const filmImgs = await Promise.all(
       filmMemories.map(async (m) => {
         if (m.imageBlob) {
@@ -504,7 +505,7 @@ export async function exportWebsitePdf(
           objectUrlsToRevoke.push(url);
           return loadImage(url);
         }
-        return loadImage(m.defaultImage ?? null);
+        return loadImage(m.defaultImage ? assetUrl(m.defaultImage) : null);
       }),
     );
 
