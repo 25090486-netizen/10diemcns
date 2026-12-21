@@ -36,10 +36,17 @@ jobs:
       - name: Build website with Vite
         run: bun run build
 
+      - name: Verify build output and prepare SPA fallback
+        run: |
+          test -f dist/index.html
+          cp dist/index.html dist/404.html
+          ls -la dist
+
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v5
         with:
           path: ./dist
+          include-hidden-files: true
 
   deploy:
     environment:
