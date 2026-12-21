@@ -1,0 +1,6 @@
+{
+  "name": "ValenTime — 3D Love Story & Heart Studio",
+  "description": "An interactive 3D storytelling journey through the legend of St. Valentine with a sculptural heart customizer, ambient music, and shareable digital postcards.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
