@@ -1018,10 +1018,7 @@ export async function exportWebsitePdf(
         roundRectPath(ctx, lx, cursorY, lw, cardH, 12);
         ctx.fillStyle = 'rgba(28, 7, 16, 0.86)';
         ctx.fill();
-        ctx.strokeStyle =
-          item.id === 2
-            ? 'rgba(230, 184, 92, 0.65)'
-            : 'rgba(230, 184, 92, 0.24)';
+        ctx.strokeStyle = 'rgba(230, 184, 92, 0.30)';
         ctx.lineWidth = 1.2;
         ctx.stroke();
 

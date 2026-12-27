@@ -4,11 +4,26 @@ import {
   useMemo,
   useRef,
   useState,
+  type FormEvent,
   type MouseEvent as ReactMouseEvent,
+  type TouchEvent as ReactTouchEvent,
 } from 'react';
-import { Calendar, Camera, Film, X } from 'lucide-react';
+import {
+  Calendar,
+  Camera,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Film,
+  Loader2,
+  Mail,
+  MessageSquare,
+  Star,
+  X,
+} from 'lucide-react';
 import type { UiLocale } from '../types/valentime';
 import { assetUrl } from '../utils/assetUrl';
+import { OWNER_EMAIL, sendCommentEmail } from '../utils/emailNotify';
 import {
   loadFilmMemories,
   type FilmFilterId,
@@ -18,6 +33,17 @@ import {
 interface FilmReelViewProps {
   locale: UiLocale;
 }
+
+interface FilmComment {
+  id: string;
+  author: string;
+  contact?: string;
+  rating: number;
+  text: string;
+  createdAt: string;
+}
+
+const FILM_COMMENTS_KEY = 'valentime_film_comments_v1';
 
 const DEFAULT_MEMORIES: Omit<StoredFilmMemory, 'imageBlob' | 'updatedAt'>[] = [
   {
@@ -78,21 +104,68 @@ const COPY = {
     eyebrow: 'Trải nghiệm · Cuộn Phim 35mm',
     title: 'Cuộn Phim Kỷ Niệm',
     subtitle:
-      'Những khung hình riêng biệt mang sắc màu hoài niệm — nhấn vào từng tấm film để xem trọn vẹn khoảnh khắc và lời nhắn.',
-    hint: 'Di chuột để nghiêng nhẹ cuộn phim · Nhấn từng khung để phóng to',
+      'Nhấn vào bất kỳ tấm film nào để lướt xem toàn bộ ảnh bằng nút mũi tên hoặc vuốt ngang, và để lại nhận xét cho từng khoảnh khắc.',
+    hint: 'Di chuột nghiêng cuộn phim · Nhấn khung để lướt ảnh & bình luận',
     modalLabel: 'Khung Hình Kỷ Niệm',
     close: 'Đóng',
+    prevPhoto: 'Ảnh trước',
+    nextPhoto: 'Ảnh tiếp theo',
+    commentsHeading: 'Nhận xét ảnh này',
+    namePlaceholder: 'Tên của bạn (bắt buộc)',
+    contactPlaceholder: 'Email / liên hệ (tùy chọn)',
+    commentPlaceholder: 'Để lại cảm nhận về bức ảnh này...',
+    submit: 'Gửi nhận xét',
+    sending: 'Đang gửi...',
+    emptyComments: 'Chưa có bình luận cho khung hình này.',
+    errorAuthor: 'Vui lòng nhập tên để chủ trang biết ai bình luận.',
+    errorText: 'Vui lòng nhập nội dung bình luận.',
+    statusSent: `Đã lưu & gửi về ${OWNER_EMAIL}`,
+    statusActivate: `Đã lưu! Kiểm tra ${OWNER_EMAIL} (kể cả Spam) để kích hoạt nhận email lần đầu.`,
+    statusFailed: 'Đã lưu trên máy, chưa gửi được email lúc này.',
   },
   en: {
     eyebrow: 'Experience · 35mm Reel',
     title: 'Memory Film Reel',
     subtitle:
-      'Distinct nostalgic frames capturing timeless moments — click any frame to view the full memory and story.',
-    hint: 'Move cursor for gentle tilt · Click any frame to view',
+      'Click any frame to browse through every photo with arrow keys or swipe gestures, and leave a note on each memory.',
+    hint: 'Move cursor to tilt · Click any frame to browse & comment',
     modalLabel: 'Memory Frame',
     close: 'Close',
+    prevPhoto: 'Previous photo',
+    nextPhoto: 'Next photo',
+    commentsHeading: 'Comments on this photo',
+    namePlaceholder: 'Your name (required)',
+    contactPlaceholder: 'Your email / contact (optional)',
+    commentPlaceholder: 'Share a note about this memory...',
+    submit: 'Post & Notify',
+    sending: 'Sending...',
+    emptyComments: 'No comments for this frame yet.',
+    errorAuthor: 'Please enter your name so the author knows who commented.',
+    errorText: 'Please write a short comment.',
+    statusSent: `Saved & emailed to ${OWNER_EMAIL}`,
+    statusActivate: `Saved! Check ${OWNER_EMAIL} (including Spam) to activate email delivery once.`,
+    statusFailed: 'Saved locally, but email could not be sent right now.',
   },
 } as const;
+
+function loadFilmComments(): Record<string, FilmComment[]> {
+  try {
+    const raw = window.localStorage.getItem(FILM_COMMENTS_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveFilmComments(map: Record<string, FilmComment[]>): void {
+  try {
+    window.localStorage.setItem(FILM_COMMENTS_KEY, JSON.stringify(map));
+  } catch {
+    // Ignore storage quota issues
+  }
+}
 
 export function FilmReelView({ locale }: FilmReelViewProps) {
   const t = COPY[locale];
@@ -103,8 +176,24 @@ export function FilmReelView({ locale }: FilmReelViewProps) {
   );
   const [blobUrls, setBlobUrls] = useState<Record<string, string>>({});
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [commentsMap, setCommentsMap] = useState<Record<string, FilmComment[]>>(
+    () => loadFilmComments(),
+  );
+
+  // Per-photo comment form state
+  const [author, setAuthor] = useState('');
+  const [contact, setContact] = useState('');
+  const [rating, setRating] = useState(5);
+  const [text, setText] = useState('');
+  const [error, setError] = useState('');
+  const [sending, setSending] = useState(false);
+  const [statusMsg, setStatusMsg] = useState<{
+    tone: 'ok' | 'warn';
+    text: string;
+  } | null>(null);
 
   const stripRef = useRef<HTMLDivElement | null>(null);
+  const touchStartX = useRef<number | null>(null);
 
   // Hydrate persisted memories from IndexedDB (falling back to the 4 curated defaults)
   useEffect(() => {
@@ -140,10 +229,66 @@ export function FilmReelView({ locale }: FilmReelViewProps) {
     [blobUrls],
   );
 
-  const selectedMemory = useMemo(
-    () => memories.find((m) => m.id === selectedId) ?? null,
+  const selectedIndex = useMemo(
+    () => memories.findIndex((m) => m.id === selectedId),
     [memories, selectedId],
   );
+  const selectedMemory =
+    selectedIndex >= 0 ? memories[selectedIndex] : null;
+  const activeComments = selectedMemory
+    ? commentsMap[selectedMemory.id] ?? []
+    : [];
+
+  const goToIndex = useCallback(
+    (idx: number) => {
+      if (memories.length === 0) return;
+      const wrapped = (idx + memories.length) % memories.length;
+      setSelectedId(memories[wrapped].id);
+      setError('');
+      setStatusMsg(null);
+    },
+    [memories],
+  );
+
+  // Keyboard arrow browsing while modal is open (stop propagation so App chapter doesn't change)
+  useEffect(() => {
+    if (!selectedMemory) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')
+      ) {
+        return;
+      }
+      if (e.key === 'ArrowRight') {
+        e.stopPropagation();
+        goToIndex(selectedIndex + 1);
+      } else if (e.key === 'ArrowLeft') {
+        e.stopPropagation();
+        goToIndex(selectedIndex - 1);
+      } else if (e.key === 'Escape') {
+        setSelectedId(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [goToIndex, selectedIndex, selectedMemory]);
+
+  const handleTouchStart = (e: ReactTouchEvent<HTMLDivElement>) => {
+    touchStartX.current = e.touches[0]?.clientX ?? null;
+  };
+
+  const handleTouchEnd = (e: ReactTouchEvent<HTMLDivElement>) => {
+    if (touchStartX.current === null) return;
+    const endX = e.changedTouches[0]?.clientX ?? touchStartX.current;
+    const dx = endX - touchStartX.current;
+    touchStartX.current = null;
+    if (Math.abs(dx) > 45) {
+      if (dx < 0) goToIndex(selectedIndex + 1);
+      else goToIndex(selectedIndex - 1);
+    }
+  };
 
   const handleStripMouseMove = (e: ReactMouseEvent<HTMLDivElement>) => {
     const el = stripRef.current;
@@ -158,6 +303,76 @@ export function FilmReelView({ locale }: FilmReelViewProps) {
     const el = stripRef.current;
     if (!el) return;
     el.style.transform = 'perspective(1200px) rotateX(0deg) rotateY(0deg)';
+  };
+
+  const handlePostComment = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!selectedMemory || sending) return;
+
+    const trimmedAuthor = author.trim();
+    if (!trimmedAuthor) {
+      setError(t.errorAuthor);
+      return;
+    }
+    const trimmedText = text.trim();
+    if (!trimmedText) {
+      setError(t.errorText);
+      return;
+    }
+
+    const timestamp = new Date().toLocaleString(
+      locale === 'vi' ? 'vi-VN' : 'en-US',
+      {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      },
+    );
+
+    const entry: FilmComment = {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      author: trimmedAuthor,
+      contact: contact.trim() || undefined,
+      rating,
+      text: trimmedText,
+      createdAt: timestamp,
+    };
+
+    const nextMap = {
+      ...commentsMap,
+      [selectedMemory.id]: [entry, ...(commentsMap[selectedMemory.id] ?? [])],
+    };
+    setCommentsMap(nextMap);
+    saveFilmComments(nextMap);
+    setError('');
+    setStatusMsg(null);
+    setSending(true);
+
+    const frameTitle = isVi ? selectedMemory.titleVi : selectedMemory.titleEn;
+    const frameNo = String(selectedIndex + 1).padStart(2, '0');
+    const result = await sendCommentEmail({
+      section: `Trải nghiệm · Ảnh ${frameNo} (${frameTitle})`,
+      author: entry.author,
+      senderContact: entry.contact,
+      rating: entry.rating,
+      comment: entry.text,
+      createdAt: entry.createdAt,
+    });
+
+    setSending(false);
+    setText('');
+    setAuthor('');
+    setContact('');
+
+    if (result.needsActivation) {
+      setStatusMsg({ tone: 'ok', text: t.statusActivate });
+    } else if (result.ok) {
+      setStatusMsg({ tone: 'ok', text: t.statusSent });
+    } else {
+      setStatusMsg({ tone: 'warn', text: t.statusFailed });
+    }
   };
 
   return (
@@ -185,7 +400,7 @@ export function FilmReelView({ locale }: FilmReelViewProps) {
         </p>
       </div>
 
-      {/* Read-only 35mm Vintage Film Strip */}
+      {/* 35mm Vintage Film Strip */}
       <div
         ref={stripRef}
         onMouseMove={handleStripMouseMove}
@@ -205,19 +420,27 @@ export function FilmReelView({ locale }: FilmReelViewProps) {
               const frameNo = String(idx + 1).padStart(2, '0');
               const title = isVi ? mem.titleVi : mem.titleEn;
               const note = isVi ? mem.noteVi : mem.noteEn;
-              const filterClass = FILTER_CLASS_MAP[mem.filter] ?? 'film-filter-warm';
+              const filterClass =
+                FILTER_CLASS_MAP[mem.filter] ?? 'film-filter-warm';
+              const cCount = commentsMap[mem.id]?.length ?? 0;
 
               return (
                 <article key={mem.id} className="flex flex-col min-w-0">
                   <div className="flex items-center justify-between text-[10px] font-mono tracking-[0.18em] text-[#e0b26c]/80 mb-1.5 px-0.5">
                     <span>{frameNo}A</span>
                     <span>ROSE ERA 400</span>
-                    <span className="tabular-nums">{mem.dateStamp.slice(0, 4)}</span>
+                    <span className="tabular-nums">
+                      {mem.dateStamp.slice(0, 4)}
+                    </span>
                   </div>
 
                   <button
                     type="button"
-                    onClick={() => setSelectedId(mem.id)}
+                    onClick={() => {
+                      setSelectedId(mem.id);
+                      setError('');
+                      setStatusMsg(null);
+                    }}
                     className="group relative w-full aspect-[3/2] bg-[#1e1210] border border-[#d6aa60]/28 hover:border-[#f5d896]/70 overflow-hidden text-left transition-all duration-300 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#e6b85c]"
                   >
                     {imgUrl ? (
@@ -238,6 +461,13 @@ export function FilmReelView({ locale }: FilmReelViewProps) {
                       className="pointer-events-none absolute inset-0 film-grain-overlay"
                     />
 
+                    {cCount > 0 && (
+                      <span className="pointer-events-none absolute top-2 left-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#120409]/80 border border-[#e6b85c]/45 text-[10.5px] text-[#fae3a8]">
+                        <MessageSquare className="w-3 h-3" />
+                        <span>{cCount}</span>
+                      </span>
+                    )}
+
                     <span className="film-date-imprint pointer-events-none absolute bottom-2 right-2.5 text-[11px] tracking-[0.12em]">
                       {mem.dateStamp}
                     </span>
@@ -245,14 +475,14 @@ export function FilmReelView({ locale }: FilmReelViewProps) {
 
                   <div className="mt-2.5 px-0.5 flex flex-col gap-0.5">
                     <div className="flex items-baseline justify-between gap-2">
-                      <span className="font-display text-[19px] font-medium text-[#f8ead6] truncate">
+                      <span className="font-display text-[21px] font-medium text-[#f8ead6] truncate">
                         {title}
                       </span>
                       <span className="text-[10px] font-mono text-[#d6a965]/75 shrink-0 tabular-nums">
                         {mem.dateStamp.replace(/\s/g, '')}
                       </span>
                     </div>
-                    <p className="text-[11.5px] leading-snug text-[#cbb49d]/90 line-clamp-2">
+                    <p className="text-[12px] leading-snug text-[#cbb49d]/90 line-clamp-2">
                       {note}
                     </p>
                   </div>
@@ -268,28 +498,33 @@ export function FilmReelView({ locale }: FilmReelViewProps) {
       {/* Quiet hint */}
       <div className="mt-4 text-center px-4">
         <span
-          className="text-[11.5px] text-[#cbb7a6]/85 tracking-wide"
+          className="text-[12px] text-[#cbb7a6]/85 tracking-wide"
           style={{ textShadow: '0 1px 10px rgba(8, 1, 5, 0.95)' }}
         >
           {t.hint}
         </span>
       </div>
 
-      {/* Read-only Memory Light-Table Viewer Modal */}
+      {/* Full Carousel Light-Table Viewer + Per-Photo Comment Panel */}
       {selectedMemory && (
         <div
           onClick={() => setSelectedId(null)}
           onWheel={(e) => e.stopPropagation()}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0c0407]/84 p-4 sm:p-6"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0c0407]/88 p-3 sm:p-6 overflow-y-auto"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-[680px] rounded-2xl bg-[#1a0d0d] border border-[#d6aa60]/36 shadow-[0_28px_80px_rgba(0,0,0,0.78)] overflow-hidden"
+            className="w-full max-w-[1040px] max-h-[90vh] flex flex-col rounded-2xl bg-[#1a0d0d] border border-[#d6aa60]/36 shadow-[0_28px_80px_rgba(0,0,0,0.82)] overflow-hidden"
           >
-            <div className="flex items-center justify-between px-5 py-3.5 border-b border-[#d6aa60]/18">
-              <div className="inline-flex items-center gap-2 text-[11.5px] font-mono tracking-[0.16em] uppercase text-[#e6b85c]">
+            {/* Header */}
+            <div className="flex items-center justify-between px-5 py-3 border-b border-[#d6aa60]/18 shrink-0">
+              <div className="inline-flex items-center gap-2.5 text-[11.5px] font-mono tracking-[0.16em] uppercase text-[#e6b85c]">
                 <Film className="w-3.5 h-3.5" />
                 <span>{t.modalLabel}</span>
+                <span className="text-[#cbb7a6]">
+                  · {String(selectedIndex + 1).padStart(2, '0')} /{' '}
+                  {String(memories.length).padStart(2, '0')}
+                </span>
               </div>
               <button
                 type="button"
@@ -301,39 +536,238 @@ export function FilmReelView({ locale }: FilmReelViewProps) {
               </button>
             </div>
 
-            <div className="p-5 sm:p-6 flex flex-col gap-4">
-              <div className="relative aspect-[3/2] w-full bg-[#1e1210] border border-[#d6aa60]/28 overflow-hidden">
-                {getMemoryImageSrc(selectedMemory) && (
-                  <img
-                    src={getMemoryImageSrc(selectedMemory)!}
-                    alt={isVi ? selectedMemory.titleVi : selectedMemory.titleEn}
-                    className={`w-full h-full object-cover ${
-                      FILTER_CLASS_MAP[selectedMemory.filter] ?? 'film-filter-warm'
-                    }`}
+            {/* Body: Left Photo Carousel / Right Comments */}
+            <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 overflow-y-auto lg:overflow-hidden">
+              {/* Left: Photo viewer + prev/next + thumbnails */}
+              <div
+                onTouchStart={handleTouchStart}
+                onTouchEnd={handleTouchEnd}
+                className="lg:col-span-7 p-4 sm:p-5 flex flex-col gap-3 lg:border-r border-[#d6aa60]/16"
+              >
+                <div className="relative aspect-[3/2] w-full bg-[#1e1210] border border-[#d6aa60]/28 overflow-hidden">
+                  {getMemoryImageSrc(selectedMemory) && (
+                    <img
+                      src={getMemoryImageSrc(selectedMemory)!}
+                      alt={
+                        isVi ? selectedMemory.titleVi : selectedMemory.titleEn
+                      }
+                      className={`w-full h-full object-cover ${
+                        FILTER_CLASS_MAP[selectedMemory.filter] ??
+                        'film-filter-warm'
+                      }`}
+                    />
+                  )}
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 film-grain-overlay"
                   />
-                )}
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 film-grain-overlay"
-                />
-                <span className="film-date-imprint pointer-events-none absolute bottom-2.5 right-3 text-[13px] tracking-[0.14em]">
-                  {selectedMemory.dateStamp}
-                </span>
+
+                  <button
+                    type="button"
+                    aria-label={t.prevPhoto}
+                    onClick={() => goToIndex(selectedIndex - 1)}
+                    className="absolute left-2.5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full flex items-center justify-center bg-[#120409]/72 border border-[#e6b85c]/45 text-[#fae3a8] hover:bg-[#e6b85c] hover:text-[#14040a] transition-colors cursor-pointer"
+                  >
+                    <ChevronLeft className="w-5 h-5" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={t.nextPhoto}
+                    onClick={() => goToIndex(selectedIndex + 1)}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full flex items-center justify-center bg-[#120409]/72 border border-[#e6b85c]/45 text-[#fae3a8] hover:bg-[#e6b85c] hover:text-[#14040a] transition-colors cursor-pointer"
+                  >
+                    <ChevronRight className="w-5 h-5" />
+                  </button>
+
+                  <span className="film-date-imprint pointer-events-none absolute bottom-2.5 right-3 text-[12px] tracking-[0.14em]">
+                    {selectedMemory.dateStamp}
+                  </span>
+                </div>
+
+                {/* Story text */}
+                <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-1 px-0.5">
+                  <h3 className="font-display text-3xl font-medium text-[#fff4e2]">
+                    {isVi ? selectedMemory.titleVi : selectedMemory.titleEn}
+                  </h3>
+                  <span className="inline-flex items-center gap-1.5 text-[11.5px] font-mono text-[#ffb85c]/90">
+                    <Calendar className="w-3.5 h-3.5" />
+                    <span>{selectedMemory.dateStamp}</span>
+                  </span>
+                </div>
+                <p className="text-[13.5px] leading-relaxed text-[#e6d8ca] px-0.5">
+                  {isVi ? selectedMemory.noteVi : selectedMemory.noteEn}
+                </p>
+
+                {/* Thumbnail strip for effortless jumping */}
+                <div className="flex items-center gap-2 overflow-x-auto dock-scroll pt-1">
+                  {memories.map((mem, idx) => {
+                    const active = mem.id === selectedMemory.id;
+                    const thumb = getMemoryImageSrc(mem);
+                    return (
+                      <button
+                        key={mem.id}
+                        type="button"
+                        onClick={() => goToIndex(idx)}
+                        className={`relative w-16 aspect-[3/2] shrink-0 overflow-hidden border transition-all cursor-pointer ${
+                          active
+                            ? 'border-[#e6b85c] scale-[1.04] shadow-[0_0_12px_rgba(230,184,92,0.35)]'
+                            : 'border-[#d6aa60]/25 opacity-60 hover:opacity-100'
+                        }`}
+                      >
+                        {thumb && (
+                          <img
+                            src={thumb}
+                            alt={isVi ? mem.titleVi : mem.titleEn}
+                            className="w-full h-full object-cover"
+                          />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
 
-              <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-1.5 px-0.5">
-                <h3 className="font-display text-3xl font-medium text-[#fff4e2]">
-                  {isVi ? selectedMemory.titleVi : selectedMemory.titleEn}
-                </h3>
-                <span className="inline-flex items-center gap-1.5 text-[12px] font-mono text-[#ffb85c]/90">
-                  <Calendar className="w-3.5 h-3.5" />
-                  <span>{selectedMemory.dateStamp}</span>
-                </span>
-              </div>
+              {/* Right: Per-Photo Comments & Email Notify */}
+              <div className="lg:col-span-5 flex flex-col min-h-[260px] bg-[#14070a]/75 p-4 sm:p-5 gap-3 lg:overflow-hidden">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="inline-flex items-center gap-1.5 text-[12.5px] tracking-wide text-[#e6b85c]">
+                    <MessageSquare className="w-3.5 h-3.5" />
+                    <span>
+                      {t.commentsHeading} ({activeComments.length})
+                    </span>
+                  </div>
+                  <span className="inline-flex items-center gap-1 text-[10.5px] text-[#a99383]">
+                    <Mail className="w-3 h-3 text-[#e6b85c]" />
+                    <span className="hidden sm:inline">{OWNER_EMAIL}</span>
+                  </span>
+                </div>
 
-              <p className="text-[14px] leading-relaxed text-[#e6d8ca] px-0.5">
-                {isVi ? selectedMemory.noteVi : selectedMemory.noteEn}
-              </p>
+                <form
+                  onSubmit={(e) => void handlePostComment(e)}
+                  className="space-y-2"
+                >
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <input
+                      type="text"
+                      maxLength={50}
+                      value={author}
+                      onChange={(e) => {
+                        setAuthor(e.target.value);
+                        if (error) setError('');
+                      }}
+                      placeholder={t.namePlaceholder}
+                      className="w-full px-3 py-1.5 text-[12.5px] bg-[#1f0710] border border-[#e6b85c]/22 text-[#f8f1e7] placeholder:text-[#866e64] focus:border-[#e6b85c] focus:outline-none"
+                    />
+                    <input
+                      type="text"
+                      maxLength={80}
+                      value={contact}
+                      onChange={(e) => setContact(e.target.value)}
+                      placeholder={t.contactPlaceholder}
+                      className="w-full px-3 py-1.5 text-[12.5px] bg-[#1f0710] border border-[#e6b85c]/22 text-[#f8f1e7] placeholder:text-[#866e64] focus:border-[#e6b85c] focus:outline-none"
+                    />
+                  </div>
+
+                  <div className="flex items-center gap-1">
+                    {[1, 2, 3, 4, 5].map((v) => (
+                      <button
+                        key={v}
+                        type="button"
+                        aria-label={`${v} / 5`}
+                        onClick={() => setRating(v)}
+                        className="p-0.5 cursor-pointer"
+                      >
+                        <Star
+                          className={`w-4 h-4 ${
+                            v <= rating
+                              ? 'fill-[#e6b85c] text-[#e6b85c]'
+                              : 'text-[#6c5256]'
+                          }`}
+                        />
+                      </button>
+                    ))}
+                  </div>
+
+                  <textarea
+                    rows={2}
+                    maxLength={360}
+                    value={text}
+                    onChange={(e) => {
+                      setText(e.target.value);
+                      if (error) setError('');
+                    }}
+                    placeholder={t.commentPlaceholder}
+                    className="w-full px-3 py-2 text-[12.5px] bg-[#1f0710] border border-[#e6b85c]/22 text-[#f8f1e7] placeholder:text-[#866e64] focus:border-[#e6b85c] focus:outline-none resize-none"
+                  />
+
+                  {error && (
+                    <div className="text-[11.5px] text-[#f29cb0]">{error}</div>
+                  )}
+                  {statusMsg && (
+                    <div
+                      className={`inline-flex items-start gap-1.5 text-[11px] leading-snug ${
+                        statusMsg.tone === 'ok'
+                          ? 'text-[#f5d896]'
+                          : 'text-[#f29cb0]'
+                      }`}
+                    >
+                      <Check className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                      <span>{statusMsg.text}</span>
+                    </div>
+                  )}
+
+                  <div className="flex justify-end">
+                    <button
+                      type="submit"
+                      disabled={sending}
+                      className="inline-flex items-center gap-1.5 px-4 py-1.5 text-[12px] font-medium bg-[#e6b85c] text-[#14040a] hover:bg-[#f5d896] transition-colors cursor-pointer disabled:opacity-60 whitespace-nowrap"
+                    >
+                      {sending && (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      )}
+                      <span>{sending ? t.sending : t.submit}</span>
+                    </button>
+                  </div>
+                </form>
+
+                {/* Comment list */}
+                <div className="flex-1 overflow-y-auto dock-scroll space-y-2.5 pt-2 border-t border-[#e6b85c]/16 max-h-[240px] lg:max-h-none">
+                  {activeComments.length === 0 ? (
+                    <p className="text-[12.5px] text-[#9b8577] text-center py-4">
+                      {t.emptyComments}
+                    </p>
+                  ) : (
+                    activeComments.map((c) => (
+                      <div
+                        key={c.id}
+                        className="p-3 bg-[#1b060e] border border-[#e6b85c]/16"
+                      >
+                        <div className="flex items-center justify-between gap-2 text-[11.5px] mb-1">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <span className="font-medium text-[#f8f1e7] truncate">
+                              {c.author}
+                            </span>
+                            {c.contact && (
+                              <span className="text-[10.5px] text-[#b9a396] truncate">
+                                ({c.contact})
+                              </span>
+                            )}
+                            <span className="text-[#e6b85c] shrink-0">
+                              · {c.rating}/5
+                            </span>
+                          </div>
+                          <span className="text-[10.5px] text-[#9b8577] shrink-0 tabular-nums">
+                            {c.createdAt}
+                          </span>
+                        </div>
+                        <p className="text-[12.5px] leading-relaxed text-[#e6d8ca] break-words">
+                          {c.text}
+                        </p>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
             </div>
           </div>
         </div>

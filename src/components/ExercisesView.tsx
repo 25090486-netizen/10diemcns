@@ -10,11 +10,14 @@ import {
 import {
   ArrowLeft,
   ArrowRight,
+  Check,
   Download,
   FileText,
   Film,
   Heart,
   Image as ImageIcon,
+  Loader2,
+  Mail,
   MessageSquare,
   Music,
   Star,
@@ -37,6 +40,7 @@ import {
   FIXED_CABINET_TITLES,
 } from '../data/cabinetFiles';
 import { assetUrl } from '../utils/assetUrl';
+import { OWNER_EMAIL, sendCommentEmail } from '../utils/emailNotify';
 
 type CabinetDisplayFile =
   | (StoredExerciseFile & { url?: undefined; isFixed?: false })
@@ -61,6 +65,7 @@ const NOTES_STORAGE_KEY = 'valentime_cabinet_notes_v1';
 interface CabinetNote {
   id: string;
   author: string;
+  contact?: string;
   rating: number;
   text: string;
   createdAt: string;
@@ -110,12 +115,18 @@ const COPY = {
       'Preview unavailable for this file format. You can download it to view.',
     tabPreview: 'Preview',
     tabNotes: (n: number) => (n > 0 ? `Feedback (${n})` : 'Feedback'),
-    noteAuthorPlaceholder: 'Instructor / Your name',
+    noteAuthorPlaceholder: 'Your name *',
+    noteContactPlaceholder: 'Email / contact (optional)',
     notePlaceholder: 'Leave a note or evaluation for this cabinet...',
     noteSubmit: 'Post Note',
+    noteSending: 'Sending...',
     noteEmpty: 'No notes in this cabinet yet.',
-    noteAnon: 'Instructor',
+    noteErrorAuthor: 'Please enter your name so the author knows who commented.',
     noteError: 'Please write a short comment before posting.',
+    noteEmailHint: `Feedback is automatically sent to ${OWNER_EMAIL}`,
+    noteSent: `Sent & emailed to ${OWNER_EMAIL}.`,
+    noteActivation: `Saved. First submission: please check ${OWNER_EMAIL} (including Spam) to activate FormSubmit once.`,
+    noteSendFail: 'Saved locally, but email delivery failed. Please try again later.',
   },
   vi: {
     eyebrow: 'Bài tập · Kho lưu trữ tinh hoa',
@@ -139,12 +150,18 @@ const COPY = {
       'Không hỗ trợ xem trước trực tiếp định dạng này. Bạn có thể tải về để mở.',
     tabPreview: 'Xem trước',
     tabNotes: (n: number) => (n > 0 ? `Nhận xét (${n})` : 'Nhận xét'),
-    noteAuthorPlaceholder: 'Tên Thầy/Cô hoặc người nhận xét',
+    noteAuthorPlaceholder: 'Tên của bạn *',
+    noteContactPlaceholder: 'Email / liên hệ (không bắt buộc)',
     notePlaceholder: 'Viết nhận xét hoặc góp ý cho ngăn tủ này...',
     noteSubmit: 'Gửi nhận xét',
+    noteSending: 'Đang gửi...',
     noteEmpty: 'Ngăn tủ này chưa có nhận xét nào.',
-    noteAnon: 'Thầy/Cô',
+    noteErrorAuthor: 'Vui lòng nhập tên của bạn để biết ai gửi nhận xét.',
     noteError: 'Vui lòng nhập nội dung nhận xét.',
+    noteEmailHint: `Nhận xét sẽ tự động gửi về ${OWNER_EMAIL}`,
+    noteSent: `Đã lưu và gửi thông báo tới ${OWNER_EMAIL}.`,
+    noteActivation: `Đã lưu. Lần gửi đầu tiên: vui lòng mở email ${OWNER_EMAIL} (kể cả hộp Thư rác) để bấm kích hoạt FormSubmit.`,
+    noteSendFail: 'Đã lưu trên máy nhưng chưa gửi được email. Vui lòng thử lại sau.',
   },
 } as const;
 
@@ -195,9 +212,15 @@ export function ExercisesView({ locale }: ExercisesViewProps) {
 
   // Per-cabinet feedback form state
   const [noteAuthor, setNoteAuthor] = useState('');
+  const [noteContact, setNoteContact] = useState('');
   const [noteRating, setNoteRating] = useState(5);
   const [noteText, setNoteText] = useState('');
   const [noteError, setNoteError] = useState('');
+  const [noteSending, setNoteSending] = useState(false);
+  const [noteStatus, setNoteStatus] = useState<{
+    type: 'sent' | 'activation' | 'error';
+    message: string;
+  } | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -307,6 +330,7 @@ export function ExercisesView({ locale }: ExercisesViewProps) {
     setPreviewFileId(firstFile ? firstFile.id : null);
     setModalTab('preview');
     setNoteError('');
+    setNoteStatus(null);
   };
 
   const stepCabinet = (delta: number) => {
@@ -317,6 +341,7 @@ export function ExercisesView({ locale }: ExercisesViewProps) {
       setOpenCabinetId(next);
       setPreviewFileId(firstFile ? firstFile.id : null);
       setNoteError('');
+      setNoteStatus(null);
     }
   };
 
@@ -403,34 +428,67 @@ export function ExercisesView({ locale }: ExercisesViewProps) {
     void saveCabinetTitle(cabinetId, value);
   };
 
-  const handlePostNote = (e: FormEvent) => {
+  const handlePostNote = async (e: FormEvent) => {
     e.preventDefault();
-    if (openCabinetId === null) return;
+    if (openCabinetId === null || noteSending) return;
+
+    const cleanAuthor = noteAuthor.trim();
+    const cleanContact = noteContact.trim();
     const trimmed = noteText.trim();
+
+    if (!cleanAuthor) {
+      setNoteError(t.noteErrorAuthor);
+      return;
+    }
     if (!trimmed) {
       setNoteError(t.noteError);
       return;
     }
 
+    const cabinetId = openCabinetId;
+    const cabinetLabel = getTitle(cabinetId);
+    const createdAt = new Date().toLocaleDateString(
+      locale === 'vi' ? 'vi-VN' : 'en-US',
+      { month: 'short', day: 'numeric', year: 'numeric' },
+    );
+
     const entry: CabinetNote = {
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      author: noteAuthor.trim() || t.noteAnon,
+      author: cleanAuthor,
+      contact: cleanContact || undefined,
       rating: noteRating,
       text: trimmed,
-      createdAt: new Date().toLocaleDateString(
-        locale === 'vi' ? 'vi-VN' : 'en-US',
-        { month: 'short', day: 'numeric', year: 'numeric' },
-      ),
+      createdAt,
     };
 
     const next = {
       ...notesMap,
-      [openCabinetId]: [entry, ...(notesMap[openCabinetId] ?? [])],
+      [cabinetId]: [entry, ...(notesMap[cabinetId] ?? [])],
     };
     setNotesMap(next);
     saveNotesMap(next);
     setNoteText('');
     setNoteError('');
+    setNoteStatus(null);
+    setNoteSending(true);
+
+    const result = await sendCommentEmail({
+      section: `Bài tập · Ngăn 0${cabinetId} (${cabinetLabel})`,
+      author: cleanAuthor,
+      senderContact: cleanContact || undefined,
+      rating: entry.rating,
+      comment: trimmed,
+      createdAt,
+    });
+
+    setNoteSending(false);
+    if (result.needsActivation) {
+      setNoteStatus({ type: 'activation', message: t.noteActivation });
+    } else if (result.ok) {
+      setNoteStatus({ type: 'sent', message: t.noteSent });
+    } else {
+      setNoteStatus({ type: 'error', message: t.noteSendFail });
+    }
   };
 
   const handleDeleteNote = (noteId: string) => {
@@ -847,16 +905,33 @@ export function ExercisesView({ locale }: ExercisesViewProps) {
                     </div>
                   ) : (
                     <div className="flex-1 flex flex-col min-h-0 p-4 gap-3 overflow-hidden">
-                      <form onSubmit={handlePostNote} className="space-y-2.5">
-                        <div className="flex items-center gap-2.5 flex-wrap">
+                      <form onSubmit={(e) => void handlePostNote(e)} className="space-y-2">
+                        <div className="flex items-center gap-1.5 text-[11px] text-[#c8b6a6]">
+                          <Mail className="w-3.5 h-3.5 text-[#e6b85c] shrink-0" />
+                          <span className="truncate">{t.noteEmailHint}</span>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                           <input
                             type="text"
                             maxLength={40}
                             value={noteAuthor}
-                            onChange={(e) => setNoteAuthor(e.target.value)}
+                            onChange={(e) => {
+                              setNoteAuthor(e.target.value);
+                              if (noteError) setNoteError('');
+                            }}
                             placeholder={t.noteAuthorPlaceholder}
-                            className="flex-1 min-w-[160px] px-3 py-1.5 text-[13px] bg-[#1f0710] border border-[#e6b85c]/22 text-[#f8f1e7] placeholder:text-[#866e64] focus:border-[#e6b85c] focus:outline-none"
+                            className="w-full px-3 py-1.5 text-[13px] bg-[#1f0710] border border-[#e6b85c]/22 text-[#f8f1e7] placeholder:text-[#866e64] focus:border-[#e6b85c] focus:outline-none"
                           />
+                          <input
+                            type="text"
+                            maxLength={80}
+                            value={noteContact}
+                            onChange={(e) => setNoteContact(e.target.value)}
+                            placeholder={t.noteContactPlaceholder}
+                            className="w-full px-3 py-1.5 text-[13px] bg-[#1f0710] border border-[#e6b85c]/22 text-[#f8f1e7] placeholder:text-[#866e64] focus:border-[#e6b85c] focus:outline-none"
+                          />
+                        </div>
+                        <div className="flex items-center justify-between gap-2">
                           <div className="flex items-center gap-0.5 shrink-0">
                             {[1, 2, 3, 4, 5].map((v) => (
                               <button
@@ -876,6 +951,9 @@ export function ExercisesView({ locale }: ExercisesViewProps) {
                               </button>
                             ))}
                           </div>
+                          <span className="text-[11px] text-[#a99383] tabular-nums">
+                            {noteRating} / 5
+                          </span>
                         </div>
                         <textarea
                           rows={2}
@@ -889,14 +967,32 @@ export function ExercisesView({ locale }: ExercisesViewProps) {
                           className="w-full px-3 py-2 text-[13px] bg-[#1f0710] border border-[#e6b85c]/22 text-[#f8f1e7] placeholder:text-[#866e64] focus:border-[#e6b85c] focus:outline-none resize-none"
                         />
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-[11.5px] text-[#f29cb0]">
-                            {noteError}
+                          <span
+                            className={`text-[11.5px] leading-snug ${
+                              noteError
+                                ? 'text-[#f29cb0]'
+                                : noteStatus?.type === 'sent'
+                                  ? 'text-[#9ee0b8]'
+                                  : noteStatus?.type === 'activation'
+                                    ? 'text-[#fae3a8]'
+                                    : noteStatus?.type === 'error'
+                                      ? 'text-[#f29cb0]'
+                                      : 'text-transparent'
+                            }`}
+                          >
+                            {noteError || noteStatus?.message || '.'}
                           </span>
                           <button
                             type="submit"
-                            className="px-4 py-1.5 text-[12.5px] font-medium bg-[#e6b85c] text-[#14040a] hover:bg-[#f5d896] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                            disabled={noteSending}
+                            className="inline-flex items-center gap-1.5 px-4 py-1.5 text-[12.5px] font-medium bg-[#e6b85c] text-[#14040a] hover:bg-[#f5d896] disabled:opacity-65 transition-colors cursor-pointer whitespace-nowrap shrink-0"
                           >
-                            {t.noteSubmit}
+                            {noteSending ? (
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            ) : noteStatus?.type === 'sent' ? (
+                              <Check className="w-3.5 h-3.5" />
+                            ) : null}
+                            <span>{noteSending ? t.noteSending : t.noteSubmit}</span>
                           </button>
                         </div>
                       </form>
@@ -913,10 +1009,15 @@ export function ExercisesView({ locale }: ExercisesViewProps) {
                               className="p-3 bg-[#1b060e] border border-[#e6b85c]/15"
                             >
                               <div className="flex items-center justify-between gap-2 text-[11.5px] mb-1">
-                                <div className="flex items-center gap-2 min-w-0">
+                                <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
                                   <span className="font-medium text-[#f8f1e7] truncate">
                                     {n.author}
                                   </span>
+                                  {n.contact && (
+                                    <span className="text-[#a99383] truncate max-w-[160px]">
+                                      ({n.contact})
+                                    </span>
+                                  )}
                                   <span
                                     aria-hidden="true"
                                     className="text-[#8e786d]"

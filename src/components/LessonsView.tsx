@@ -149,17 +149,11 @@ export function LessonsView({ locale }: LessonsViewProps) {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {SEVEN_LESSONS.map((item) => {
-              const isHighlighted = item.id === 2;
-              return (
+            {SEVEN_LESSONS.map((item) => (
                 <article
                   key={item.id}
-                  className={`p-5 sm:p-6 bg-[#16050c]/92 border transition-colors ${
+                  className={`p-5 sm:p-6 bg-[#16050c]/92 border border-[#e6b85c]/28 hover:border-[#e6b85c]/55 transition-colors ${
                     item.id === 7 ? 'md:col-span-2' : ''
-                  } ${
-                    isHighlighted
-                      ? 'border-[#e6b85c]/60 shadow-[0_0_24px_rgba(230,184,92,0.12)]'
-                      : 'border-[#e6b85c]/24 hover:border-[#e6b85c]/48'
                   }`}
                 >
                   <div className="flex items-start justify-between gap-3 mb-3">
@@ -201,8 +195,7 @@ export function LessonsView({ locale }: LessonsViewProps) {
                     </div>
                   </div>
                 </article>
-              );
-            })}
+            ))}
           </div>
         </div>
 

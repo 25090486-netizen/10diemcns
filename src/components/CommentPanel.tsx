@@ -1,9 +1,11 @@
 import { useMemo, useState, type FormEvent } from 'react';
-import { Star, X } from 'lucide-react';
+import { Check, Loader2, Mail, Star, X } from 'lucide-react';
+import { OWNER_EMAIL, sendCommentEmail } from '../utils/emailNotify';
 
 export interface ReviewEntry {
   id: string;
   author: string;
+  contact?: string;
   rating: number;
   comment: string;
   createdAt: string;
@@ -21,13 +23,18 @@ const COPY = {
     averageLabel: (avg: string, count: number) =>
       `${avg} / 5 · ${count} ${count === 1 ? 'review' : 'reviews'}`,
     commentSectionLabel: 'Comment',
-    namePlaceholder: 'Your name (optional)',
+    namePlaceholder: 'Your name (required)',
+    contactPlaceholder: 'Your email / contact (optional)',
     commentPlaceholder: 'Share your thoughts about this experience...',
-    submit: 'Submit',
+    submit: 'Submit & Notify',
+    sending: 'Sending...',
     empty: 'No comments yet. Be the first to leave a score and note.',
-    anonymous: 'Guest',
     errorRating: 'Please choose a score from 1 to 5.',
+    errorAuthor: 'Please enter your name so the author knows who commented.',
     errorComment: 'Please enter a short comment.',
+    statusSent: `Saved & sent to ${OWNER_EMAIL}`,
+    statusActivate: `Saved! Check ${OWNER_EMAIL} (including Spam) to activate email delivery once.`,
+    statusFailed: 'Saved locally, but email notification could not be sent right now.',
     langToggle: 'VI',
   },
   vi: {
@@ -39,13 +46,18 @@ const COPY = {
     averageLabel: (avg: string, count: number) =>
       `${avg} / 5 · ${count} nhận xét`,
     commentSectionLabel: 'Nhận xét',
-    namePlaceholder: 'Tên của bạn (tùy chọn)',
+    namePlaceholder: 'Tên của bạn (bắt buộc)',
+    contactPlaceholder: 'Email / liên hệ của bạn (tùy chọn)',
     commentPlaceholder: 'Chia sẻ cảm nhận của bạn về trang web này...',
-    submit: 'Gửi',
+    submit: 'Gửi nhận xét',
+    sending: 'Đang gửi...',
     empty: 'Chưa có nhận xét nào. Hãy là người đầu tiên chấm điểm và góp ý.',
-    anonymous: 'Ẩn danh',
     errorRating: 'Vui lòng chọn điểm từ 1 đến 5.',
+    errorAuthor: 'Vui lòng nhập tên để chủ trang biết ai nhận xét.',
     errorComment: 'Vui lòng nhập nội dung nhận xét.',
+    statusSent: `Đã lưu & gửi thông báo về ${OWNER_EMAIL}`,
+    statusActivate: `Đã lưu! Kiểm tra hộp thư ${OWNER_EMAIL} (kể cả Spam) để kích hoạt nhận email lần đầu.`,
+    statusFailed: 'Đã lưu trên máy, nhưng chưa gửi được email lúc này.',
     langToggle: 'EN',
   },
 } as const;
@@ -88,8 +100,14 @@ export function CommentPanel({
   const [rating, setRating] = useState<number>(5);
   const [hoverRating, setHoverRating] = useState<number>(0);
   const [author, setAuthor] = useState<string>('');
+  const [contact, setContact] = useState<string>('');
   const [comment, setComment] = useState<string>('');
   const [error, setError] = useState<string>('');
+  const [sending, setSending] = useState<boolean>(false);
+  const [statusMsg, setStatusMsg] = useState<{
+    tone: 'ok' | 'warn';
+    text: string;
+  } | null>(null);
 
   const t = COPY[locale];
 
@@ -103,10 +121,17 @@ export function CommentPanel({
 
   const displayedRating = hoverRating || rating;
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    if (sending) return;
+
     if (rating < 1 || rating > 5) {
       setError(t.errorRating);
+      return;
+    }
+    const trimmedAuthor = author.trim();
+    if (!trimmedAuthor) {
+      setError(t.errorAuthor);
       return;
     }
     const trimmed = comment.trim();
@@ -115,23 +140,54 @@ export function CommentPanel({
       return;
     }
 
+    const timestamp = new Date().toLocaleString(
+      locale === 'vi' ? 'vi-VN' : 'en-US',
+      {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      },
+    );
+
     const entry: ReviewEntry = {
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-      author: author.trim() || t.anonymous,
+      author: trimmedAuthor,
+      contact: contact.trim() || undefined,
       rating,
       comment: trimmed,
-      createdAt: new Date().toLocaleDateString(
-        locale === 'vi' ? 'vi-VN' : 'en-US',
-        { month: 'short', day: 'numeric', year: 'numeric' },
-      ),
+      createdAt: timestamp,
     };
 
     const next = [entry, ...reviews];
     setReviews(next);
     saveReviews(next);
-    setAuthor('');
-    setComment('');
     setError('');
+    setStatusMsg(null);
+    setSending(true);
+
+    const result = await sendCommentEmail({
+      section: 'Nhận xét chung (Thanh trên)',
+      author: entry.author,
+      senderContact: entry.contact,
+      rating: entry.rating,
+      comment: entry.comment,
+      createdAt: entry.createdAt,
+    });
+
+    setSending(false);
+    setAuthor('');
+    setContact('');
+    setComment('');
+
+    if (result.needsActivation) {
+      setStatusMsg({ tone: 'ok', text: t.statusActivate });
+    } else if (result.ok) {
+      setStatusMsg({ tone: 'ok', text: t.statusSent });
+    } else {
+      setStatusMsg({ tone: 'warn', text: t.statusFailed });
+    }
   };
 
   return (
@@ -175,7 +231,7 @@ export function CommentPanel({
 
       {/* Side-by-side Score & Comment form */}
       <form
-        onSubmit={handleSubmit}
+        onSubmit={(e) => void handleSubmit(e)}
         className="grid grid-cols-1 sm:grid-cols-12 gap-5 p-5 border-b border-[#e6b85c]/15"
       >
         {/* Left: Rating / Score */}
@@ -217,8 +273,14 @@ export function CommentPanel({
             </div>
           </div>
 
-          <div className="font-display text-3xl font-medium text-[#f5d896] tabular-nums">
-            {t.ratingSelected(displayedRating)}
+          <div className="space-y-1.5">
+            <div className="font-display text-3xl font-medium text-[#f5d896] tabular-nums">
+              {t.ratingSelected(displayedRating)}
+            </div>
+            <div className="inline-flex items-center gap-1.5 text-[10.5px] text-[#b9a396]">
+              <Mail className="w-3 h-3 text-[#e6b85c]" />
+              <span className="truncate">{OWNER_EMAIL}</span>
+            </div>
           </div>
         </div>
 
@@ -227,17 +289,30 @@ export function CommentPanel({
           <div className="text-[12px] tracking-wide text-[#e6b85c]">
             {t.commentSectionLabel}
           </div>
-          <input
-            type="text"
-            maxLength={40}
-            value={author}
-            onChange={(e) => setAuthor(e.target.value)}
-            placeholder={t.namePlaceholder}
-            className="w-full px-3 py-2 text-[13px] bg-[#1f0710] border border-[#e6b85c]/22 text-[#f8f1e7] placeholder:text-[#866e64] focus:border-[#e6b85c] focus:outline-none"
-          />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <input
+              type="text"
+              maxLength={50}
+              value={author}
+              onChange={(e) => {
+                setAuthor(e.target.value);
+                if (error) setError('');
+              }}
+              placeholder={t.namePlaceholder}
+              className="w-full px-3 py-2 text-[13px] bg-[#1f0710] border border-[#e6b85c]/22 text-[#f8f1e7] placeholder:text-[#866e64] focus:border-[#e6b85c] focus:outline-none"
+            />
+            <input
+              type="text"
+              maxLength={80}
+              value={contact}
+              onChange={(e) => setContact(e.target.value)}
+              placeholder={t.contactPlaceholder}
+              className="w-full px-3 py-2 text-[13px] bg-[#1f0710] border border-[#e6b85c]/22 text-[#f8f1e7] placeholder:text-[#866e64] focus:border-[#e6b85c] focus:outline-none"
+            />
+          </div>
           <textarea
             rows={3}
-            maxLength={320}
+            maxLength={400}
             value={comment}
             onChange={(e) => {
               setComment(e.target.value);
@@ -246,22 +321,32 @@ export function CommentPanel({
             placeholder={t.commentPlaceholder}
             className="w-full px-3 py-2 text-[13px] bg-[#1f0710] border border-[#e6b85c]/22 text-[#f8f1e7] placeholder:text-[#866e64] focus:border-[#e6b85c] focus:outline-none resize-none"
           />
-          {error && (
-            <div className="text-[12px] text-[#f29cb0]">{error}</div>
+          {error && <div className="text-[12px] text-[#f29cb0]">{error}</div>}
+          {statusMsg && (
+            <div
+              className={`inline-flex items-start gap-1.5 text-[11.5px] leading-snug ${
+                statusMsg.tone === 'ok' ? 'text-[#f5d896]' : 'text-[#f29cb0]'
+              }`}
+            >
+              <Check className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+              <span>{statusMsg.text}</span>
+            </div>
           )}
           <div className="flex justify-end pt-1">
             <button
               type="submit"
-              className="px-5 py-2 text-[13px] font-medium bg-[#e6b85c] text-[#14040a] hover:bg-[#f5d896] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              disabled={sending}
+              className="inline-flex items-center gap-1.5 px-5 py-2 text-[13px] font-medium bg-[#e6b85c] text-[#14040a] hover:bg-[#f5d896] transition-colors cursor-pointer disabled:opacity-60 whitespace-nowrap shrink-0"
             >
-              {t.submit}
+              {sending && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+              <span>{sending ? t.sending : t.submit}</span>
             </button>
           </div>
         </div>
       </form>
 
       {/* Review list */}
-      <div className="max-h-[210px] overflow-y-auto dock-scroll px-5 py-4 space-y-3">
+      <div className="max-h-[200px] overflow-y-auto dock-scroll px-5 py-4 space-y-3">
         {reviews.length === 0 ? (
           <p className="text-[13px] text-[#a99383] text-center py-2">
             {t.empty}
@@ -277,6 +362,11 @@ export function CommentPanel({
                   <span className="font-medium text-[#f8f1e7] truncate">
                     {item.author}
                   </span>
+                  {item.contact && (
+                    <span className="text-[11px] text-[#b9a396] truncate">
+                      ({item.contact})
+                    </span>
+                  )}
                   <span aria-hidden="true" className="text-[#8e786d]">
                     ·
                   </span>
