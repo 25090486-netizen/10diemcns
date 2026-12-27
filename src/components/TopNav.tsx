@@ -8,11 +8,13 @@ interface TopNavProps {
   activeChapter: number;
   isSharedMode: boolean;
   showIntro: boolean;
+  showLessons: boolean;
   locale: UiLocale;
   commentOpen: boolean;
   pdfStatus: PdfExportStatus;
   onGoHome: () => void;
   onSelectIntro: () => void;
+  onSelectLessons: () => void;
   onSelectChapter: (index: number) => void;
   onToggleComment: () => void;
   onSelectLocale: (locale: UiLocale) => void;
@@ -28,11 +30,13 @@ export function TopNav({
   activeChapter,
   isSharedMode,
   showIntro,
+  showLessons,
   locale,
   commentOpen,
   pdfStatus,
   onGoHome,
   onSelectIntro,
+  onSelectLessons,
   onSelectChapter,
   onToggleComment,
   onSelectLocale,
@@ -43,6 +47,11 @@ export function TopNav({
 
   const navChapters = getStoryChapters(locale).slice(0, 4);
   const commentLabel = locale === 'vi' ? 'Nhận xét' : 'Comment';
+  const lessonsLabel = locale === 'vi' ? 'Bài học' : 'Lessons';
+  const lessonsTitle =
+    locale === 'vi'
+      ? 'Rút kinh nghiệm & Bài học nhận được'
+      : 'Reflections & Lessons Learned';
   const pdfLabel =
     pdfStatus === 'saving'
       ? locale === 'vi'
@@ -53,7 +62,8 @@ export function TopNav({
           ? 'Đã tải'
           : 'Saved'
         : 'PDF';
-  const isHomeActive = !isSharedMode && !showIntro && activeChapter === 0;
+  const isHomeActive =
+    !isSharedMode && !showIntro && !showLessons && activeChapter === 0;
 
   useEffect(() => {
     if (!langMenuOpen) return;
@@ -92,35 +102,57 @@ export function TopNav({
       {/* Zone 2: Clean single-line navigation links with clear active highlight */}
       <nav
         aria-label={locale === 'vi' ? 'Điều hướng chính' : 'Primary navigation'}
-        className="hidden md:flex items-center gap-2 text-[13px] tracking-wide"
+        className="hidden md:flex items-center gap-1 lg:gap-2 text-[13px] tracking-wide"
       >
         {navChapters.map((chapter) => {
           const isActive =
             !isSharedMode &&
+            !showLessons &&
             (chapter.index === 0
               ? showIntro
               : !showIntro && activeChapter === chapter.index);
+          const isLessonsActive = !isSharedMode && showLessons;
           return (
-            <button
-              key={chapter.id}
-              type="button"
-              aria-current={isActive ? 'page' : undefined}
-              onClick={() =>
-                chapter.index === 0
-                  ? onSelectIntro()
-                  : onSelectChapter(chapter.index)
-              }
-              className={`relative px-4 py-1.5 border whitespace-nowrap shrink-0 transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#e6b85c] ${
-                isActive
-                  ? 'border-[#e6b85c]/70 bg-[#e6b85c]/18 text-[#fae3a8] font-semibold shadow-[0_0_18px_rgba(230,184,92,0.22)]'
-                  : 'border-transparent text-[#c8b6a6] hover:text-[#f8f1e7] hover:bg-[#e6b85c]/8'
-              }`}
-            >
-              {chapter.navLabel}
-              {isActive && (
-                <span className="absolute left-2 right-2 bottom-0 h-[2px] bg-[#e6b85c]" />
+            <div key={chapter.id} className="contents">
+              <button
+                type="button"
+                aria-current={isActive ? 'page' : undefined}
+                onClick={() =>
+                  chapter.index === 0
+                    ? onSelectIntro()
+                    : onSelectChapter(chapter.index)
+                }
+                className={`relative px-3 lg:px-4 py-1.5 border whitespace-nowrap shrink-0 transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#e6b85c] ${
+                  isActive
+                    ? 'border-[#e6b85c]/70 bg-[#e6b85c]/18 text-[#fae3a8] font-semibold shadow-[0_0_18px_rgba(230,184,92,0.22)]'
+                    : 'border-transparent text-[#c8b6a6] hover:text-[#f8f1e7] hover:bg-[#e6b85c]/8'
+                }`}
+              >
+                {chapter.navLabel}
+                {isActive && (
+                  <span className="absolute left-2 right-2 bottom-0 h-[2px] bg-[#e6b85c]" />
+                )}
+              </button>
+
+              {chapter.index === 2 && (
+                <button
+                  type="button"
+                  title={lessonsTitle}
+                  aria-current={isLessonsActive ? 'page' : undefined}
+                  onClick={onSelectLessons}
+                  className={`relative px-3 lg:px-4 py-1.5 border whitespace-nowrap shrink-0 transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#e6b85c] ${
+                    isLessonsActive
+                      ? 'border-[#e6b85c]/70 bg-[#e6b85c]/18 text-[#fae3a8] font-semibold shadow-[0_0_18px_rgba(230,184,92,0.22)]'
+                      : 'border-transparent text-[#c8b6a6] hover:text-[#f8f1e7] hover:bg-[#e6b85c]/8'
+                  }`}
+                >
+                  {lessonsLabel}
+                  {isLessonsActive && (
+                    <span className="absolute left-2 right-2 bottom-0 h-[2px] bg-[#e6b85c]" />
+                  )}
+                </button>
               )}
-            </button>
+            </div>
           );
         })}
       </nav>

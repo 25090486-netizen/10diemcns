@@ -52,7 +52,7 @@ export function StoryOverlay({
               {chapter.eyebrow}
             </div>
             <h1
-              className="font-sans text-4xl sm:text-6xl md:text-[68px] font-light tracking-[0.06em] text-[#fff6eb] leading-[1.04] mb-3.5"
+              className="font-display text-5xl sm:text-7xl md:text-[84px] font-semibold text-[#fff6eb] leading-[1.08] mb-3.5"
               style={{
                 textWrap: 'balance',
                 textShadow: '0 6px 32px rgba(8, 1, 5, 0.72)',
@@ -60,7 +60,7 @@ export function StoryOverlay({
             >
               {chapter.title}
             </h1>
-            <p className="text-[15px] leading-relaxed text-[#dfd0c2] max-w-md mx-auto mb-6">
+            <p className="text-[15.5px] italic leading-relaxed text-[#e6d8ca] max-w-lg mx-auto mb-6">
               {chapter.body}
             </p>
             <div className="flex items-center justify-center">

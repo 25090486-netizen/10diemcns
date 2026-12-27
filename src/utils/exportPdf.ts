@@ -23,6 +23,11 @@ import {
   FIXED_CABINET_FILES,
   FIXED_CABINET_TITLES,
 } from '../data/cabinetFiles';
+import {
+  REFLECTION_LETTER,
+  SEVEN_LESSONS,
+  SUMMARY_PILLARS,
+} from '../data/lessons';
 
 const PAGE_W = 1240;
 const PAGE_H = 1754;
@@ -374,7 +379,7 @@ function drawPageChrome(
 
   if (sectionLabel) {
     ctx.fillStyle = 'rgba(230, 184, 92, 0.85)';
-    ctx.font = '500 18px "Plus Jakarta Sans", sans-serif';
+    ctx.font = '500 18px "Lora", Georgia, serif';
     ctx.textAlign = 'left';
     ctx.fillText('pa with AI', MARGIN, 92);
 
@@ -405,7 +410,7 @@ function drawFooter(
   ctx.stroke();
 
   ctx.fillStyle = 'rgba(200, 182, 166, 0.72)';
-  ctx.font = '400 16px "Plus Jakarta Sans", sans-serif';
+  ctx.font = '400 16px "Lora", Georgia, serif';
   ctx.textAlign = 'left';
   ctx.fillText(
     isVi ? 'pa with AI · Hồ sơ cá nhân & Kỷ vật 3D' : 'pa with AI · Personal Portfolio & 3D Keepsake',
@@ -415,7 +420,7 @@ function drawFooter(
 
   ctx.textAlign = 'right';
   ctx.fillStyle = 'rgba(245, 216, 150, 0.9)';
-  ctx.font = '500 17px "Plus Jakarta Sans", sans-serif';
+  ctx.font = '500 17px "Lora", Georgia, serif';
   ctx.fillText(
     `${String(pageIndex).padStart(2, '0')} / ${String(totalPages).padStart(2, '0')}`,
     PAGE_W - MARGIN,
@@ -432,15 +437,15 @@ function drawSectionHeading(
 ): number {
   ctx.textAlign = 'left';
   ctx.fillStyle = '#e6b85c';
-  ctx.font = '600 18px "Plus Jakarta Sans", sans-serif';
+  ctx.font = '600 18px "Lora", Georgia, serif';
   ctx.fillText(eyebrow.toUpperCase(), MARGIN, y);
 
   ctx.fillStyle = '#fff5ea';
-  ctx.font = '500 54px "Cormorant Garamond", Georgia, serif';
+  ctx.font = '500 54px "Dancing Script", "Lora", Georgia, serif';
   ctx.fillText(title, MARGIN, y + 58);
 
   ctx.fillStyle = '#d3c1b2';
-  ctx.font = '400 22px "Plus Jakarta Sans", sans-serif';
+  ctx.font = '400 22px "Lora", Georgia, serif';
   const lines = wrapLines(ctx, subtitle, PAGE_W - MARGIN * 2, 2);
   lines.forEach((line, idx) => {
     ctx.fillText(line, MARGIN, y + 98 + idx * 32);
@@ -532,11 +537,11 @@ export async function exportWebsitePdf(
 
       ctx.textAlign = 'center';
       ctx.fillStyle = '#e6b85c';
-      ctx.font = '500 20px "Plus Jakarta Sans", sans-serif';
+      ctx.font = '500 20px "Lora", Georgia, serif';
       ctx.fillText(hero.eyebrow.toUpperCase(), PAGE_W / 2, 162);
 
       ctx.fillStyle = '#fff6eb';
-      ctx.font = '300 92px "Plus Jakarta Sans", sans-serif';
+      ctx.font = '600 112px "Dancing Script", "Lora", Georgia, serif';
       ctx.fillText('pa with AI', PAGE_W / 2, 268);
 
       // Decorative rule
@@ -559,7 +564,7 @@ export async function exportWebsitePdf(
         drawCoverImage(ctx, heartImg, frameX + 4, frameY + 4, frameW - 8, frameH - 8, 16, 0.45);
       } else {
         ctx.fillStyle = '#e6b85c';
-        ctx.font = 'italic 38px "Cormorant Garamond", Georgia, serif';
+        ctx.font = 'italic 38px "Dancing Script", "Lora", Georgia, serif';
         ctx.fillText('♥', PAGE_W / 2, frameY + frameH / 2 + 12);
       }
       ctx.strokeStyle = 'rgba(230, 184, 92, 0.45)';
@@ -569,7 +574,7 @@ export async function exportWebsitePdf(
 
       // Intro paragraph
       ctx.fillStyle = '#dfd0c2';
-      ctx.font = '400 24px "Plus Jakarta Sans", sans-serif';
+      ctx.font = '400 24px "Lora", Georgia, serif';
       const introLines = wrapLines(ctx, hero.body, PAGE_W - 240, 3);
       introLines.forEach((line, i) => {
         ctx.fillText(line, PAGE_W / 2, 932 + i * 38);
@@ -586,7 +591,7 @@ export async function exportWebsitePdf(
 
       ctx.textAlign = 'center';
       ctx.fillStyle = '#e6b85c';
-      ctx.font = '600 18px "Plus Jakarta Sans", sans-serif';
+      ctx.font = '600 18px "Lora", Georgia, serif';
       ctx.fillText(isVi ? 'MỤC LỤC TRANG WEB' : 'PORTFOLIO CONTENTS', PAGE_W / 2, tocY + 54);
 
       const tocItems = isVi
@@ -613,12 +618,12 @@ export async function exportWebsitePdf(
         ctx.fillText(num, MARGIN + 110, rowY);
 
         ctx.fillStyle = '#fff5ea';
-        ctx.font = '500 28px "Cormorant Garamond", Georgia, serif';
+        ctx.font = '500 28px "Dancing Script", "Lora", Georgia, serif';
         ctx.fillText(label, MARGIN + 166, rowY);
 
         ctx.textAlign = 'right';
         ctx.fillStyle = '#bba595';
-        ctx.font = '400 18px "Plus Jakarta Sans", sans-serif';
+        ctx.font = '400 18px "Lora", Georgia, serif';
         ctx.fillText(desc, PAGE_W - MARGIN - 110, rowY);
 
         if (i < tocItems.length - 1) {
@@ -638,7 +643,7 @@ export async function exportWebsitePdf(
       });
       ctx.textAlign = 'center';
       ctx.fillStyle = 'rgba(200, 182, 166, 0.72)';
-      ctx.font = '400 17px "Plus Jakarta Sans", sans-serif';
+      ctx.font = '400 17px "Lora", Georgia, serif';
       ctx.fillText(
         isVi ? `Xuất bản PDF ngày ${dateStr}` : `PDF Edition · ${dateStr}`,
         PAGE_W / 2,
@@ -709,11 +714,11 @@ export async function exportWebsitePdf(
         ctx.fillText(`0${idx + 1}`, tx, y + 48);
 
         ctx.fillStyle = '#fff5ea';
-        ctx.font = '600 32px "Cormorant Garamond", Georgia, serif';
+        ctx.font = '600 32px "Dancing Script", "Lora", Georgia, serif';
         ctx.fillText(isVi ? pose.titleVi : pose.titleEn, tx, y + 90, tw);
 
         ctx.fillStyle = '#dccbc0';
-        ctx.font = '400 18.5px "Plus Jakarta Sans", sans-serif';
+        ctx.font = '400 18.5px "Lora", Georgia, serif';
         const lines = wrapLines(ctx, isVi ? pose.contentVi : pose.contentEn, tw, 6);
         lines.forEach((line, li) => {
           ctx.fillText(line, tx, y + 132 + li * 27);
@@ -820,11 +825,11 @@ export async function exportWebsitePdf(
         // Title & caption
         ctx.textAlign = 'left';
         ctx.fillStyle = '#fff0da';
-        ctx.font = '600 30px "Cormorant Garamond", Georgia, serif';
+        ctx.font = '600 30px "Dancing Script", "Lora", Georgia, serif';
         ctx.fillText(isVi ? mem.titleVi : mem.titleEn, x, imgY + fImgH + 42, fW);
 
         ctx.fillStyle = '#cbb49d';
-        ctx.font = '400 18.5px "Plus Jakarta Sans", sans-serif';
+        ctx.font = '400 18.5px "Lora", Georgia, serif';
         const capLines = wrapLines(ctx, isVi ? mem.noteVi : mem.noteEn, fW, 3);
         capLines.forEach((line, li) => {
           ctx.fillText(line, x, imgY + fImgH + 78 + li * 26);
@@ -866,7 +871,7 @@ export async function exportWebsitePdf(
           DEFAULT_CABINET_NAMES[locale][id];
         const fixedFiles = FIXED_CABINET_FILES.filter((f) => f.cabinetId === id);
         const files =
-          FIXED_CABINET_FILES.length > 0
+          fixedFiles.length > 0
             ? fixedFiles
             : cabinetFiles.filter((f) => f.cabinetId === id);
         const notes = cabinetNotes[String(id)] ?? [];
@@ -893,12 +898,12 @@ export async function exportWebsitePdf(
         // Vault title + summary stats
         ctx.textAlign = 'left';
         ctx.fillStyle = '#fff5ea';
-        ctx.font = '600 32px "Cormorant Garamond", Georgia, serif';
+        ctx.font = '600 32px "Dancing Script", "Lora", Georgia, serif';
         ctx.fillText(title, MARGIN + 106, cursorY + 52);
 
         ctx.textAlign = 'right';
         ctx.fillStyle = '#e6b85c';
-        ctx.font = '500 16px "Plus Jakarta Sans", sans-serif';
+        ctx.font = '500 16px "Lora", Georgia, serif';
         const statsText = isVi
           ? `${files.length} tệp · ${notes.length} nhận xét`
           : `${files.length} files · ${notes.length} notes`;
@@ -906,7 +911,7 @@ export async function exportWebsitePdf(
 
         // Attached files summary line
         ctx.textAlign = 'left';
-        ctx.font = '400 17.5px "Plus Jakarta Sans", sans-serif';
+        ctx.font = '400 17.5px "Lora", Georgia, serif';
         ctx.fillStyle = files.length > 0 ? '#e6d8ca' : '#9c8678';
         const fileLine =
           files.length > 0
@@ -923,7 +928,7 @@ export async function exportWebsitePdf(
 
         // Latest feedback preview
         ctx.fillStyle = notes.length > 0 ? '#f5d896' : '#9c8678';
-        ctx.font = 'italic 17.5px "Plus Jakarta Sans", sans-serif';
+        ctx.font = 'italic 17.5px "Lora", Georgia, serif';
         const latest = notes[0];
         const noteLine = latest
           ? `${isVi ? 'Nhận xét' : 'Note'} (${latest.rating}/5 · ${latest.author}): “${latest.text}”`
@@ -936,6 +941,144 @@ export async function exportWebsitePdf(
 
         cursorY += cardH + 18;
       }
+
+      pages.push(canvas);
+    }
+
+    // ---------------------------------------------------------
+    // PAGE 4B: REFLECTIONS, PERSONAL LETTER & 7 LESSONS SUMMARY
+    // ---------------------------------------------------------
+    {
+      const [canvas, ctx] = makePageCanvas();
+      drawPageChrome(
+        ctx,
+        isVi ? 'Bài học & Tâm thư' : 'Lessons & Reflections',
+      );
+      let cursorY = drawSectionHeading(
+        ctx,
+        isVi ? 'Tâm thư & Chiêm nghiệm học phần' : 'Course Reflections',
+        isVi
+          ? 'Rút Kinh Nghiệm & Bài Học Nhận Được'
+          : 'Reflections & Lessons Learned',
+        isVi
+          ? 'Đôi dòng tâm thư cùng tóm tắt bài học sau trọn 7 bài tập.'
+          : 'Personal reflection note and summary takeaways across seven assignments.',
+        172,
+      );
+
+      // Compact parchment reflection letter (crisp black ink)
+      const letter = REFLECTION_LETTER[locale];
+      const lx = MARGIN;
+      const lw = PAGE_W - MARGIN * 2;
+      const lh = 355;
+      const ly = cursorY + 14;
+      const pGrad = ctx.createLinearGradient(lx, ly, lx + lw, ly + lh);
+      pGrad.addColorStop(0, '#f6e9d1');
+      pGrad.addColorStop(0.5, '#ebd6b4');
+      pGrad.addColorStop(1, '#dec296');
+      roundRectPath(ctx, lx, ly, lw, lh, 16);
+      ctx.fillStyle = pGrad;
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(155, 110, 48, 0.55)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#000000';
+      ctx.font = 'italic 28px "Dancing Script", "Lora", Georgia, serif';
+      ctx.fillText(letter.salutation, lx + 38, ly + 46);
+
+      ctx.font = '400 17px "Lora", Georgia, serif';
+      const bodyText = letter.paragraphs.join('\n\n');
+      const wrapped = wrapLines(ctx, bodyText, lw - 76, 8);
+      wrapped.forEach((line, idx) => {
+        ctx.fillText(line, lx + 38, ly + 82 + idx * 25);
+      });
+
+      ctx.textAlign = 'right';
+      ctx.font = 'italic 25px "Dancing Script", "Lora", Georgia, serif';
+      ctx.fillText(letter.signOff, lx + lw - 38, ly + lh - 26);
+
+      // 7 Lessons compact summary cards
+      cursorY = ly + lh + 34;
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#e6b85c';
+      ctx.font = '600 17px "Lora", Georgia, serif';
+      ctx.fillText(
+        isVi
+          ? 'TÓM TẮT & BÀI HỌC SAU 7 BÀI'
+          : 'SUMMARY & LESSONS AFTER 7 ASSIGNMENTS',
+        lx,
+        cursorY,
+      );
+      cursorY += 18;
+
+      SEVEN_LESSONS.forEach((item) => {
+        const cardH = 92;
+        roundRectPath(ctx, lx, cursorY, lw, cardH, 12);
+        ctx.fillStyle = 'rgba(28, 7, 16, 0.86)';
+        ctx.fill();
+        ctx.strokeStyle =
+          item.id === 2
+            ? 'rgba(230, 184, 92, 0.65)'
+            : 'rgba(230, 184, 92, 0.24)';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#fae3a8';
+        ctx.font = '600 19px ui-monospace, monospace';
+        ctx.fillText(`0${item.id}`, lx + 20, cursorY + 30);
+
+        ctx.fillStyle = '#fff5ea';
+        ctx.font = '600 19px "Dancing Script", "Lora", Georgia, serif';
+        ctx.fillText(
+          `${item.label[locale]} — ${item.title[locale]}`,
+          lx + 60,
+          cursorY + 30,
+          lw - 80,
+        );
+
+        ctx.fillStyle = '#dfd0c2';
+        ctx.font = '400 14.5px "Lora", Georgia, serif';
+        ctx.fillText(item.lesson[locale], lx + 60, cursorY + 55, lw - 80);
+
+        ctx.fillStyle = '#cbb7a6';
+        ctx.font = 'italic 13.5px "Lora", Georgia, serif';
+        ctx.fillText(
+          `${isVi ? 'Rút kinh nghiệm: ' : 'Improve: '}${item.reflection[locale]}`,
+          lx + 60,
+          cursorY + 77,
+          lw - 80,
+        );
+
+        cursorY += cardH + 8;
+      });
+
+      // Overall 3 pillars footer line
+      const pillars = SUMMARY_PILLARS[locale].pillars;
+      const py = cursorY + 14;
+      const pw = (lw - 24) / 3;
+      pillars.forEach((p, i) => {
+        const px = lx + i * (pw + 12);
+        roundRectPath(ctx, px, py, pw, 98, 12);
+        ctx.fillStyle = 'rgba(230, 184, 92, 0.08)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(230, 184, 92, 0.28)';
+        ctx.stroke();
+
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#fae3a8';
+        ctx.font = '600 14.5px "Lora", Georgia, serif';
+        ctx.fillText(`${p.number} · ${p.title}`, px + 14, py + 26, pw - 28);
+
+        ctx.fillStyle = '#dfd0c2';
+        ctx.font = '400 13px "Lora", Georgia, serif';
+        const pl = wrapLines(ctx, p.body, pw - 28, 3);
+        pl.forEach((line, li) => {
+          ctx.fillText(line, px + 14, py + 49 + li * 16.5);
+        });
+      });
 
       pages.push(canvas);
     }
@@ -978,7 +1121,7 @@ export async function exportWebsitePdf(
 
       ctx.textAlign = 'center';
       ctx.fillStyle = '#000000';
-      ctx.font = '600 16px "Plus Jakarta Sans", sans-serif';
+      ctx.font = '600 16px "Lora", Georgia, serif';
       ctx.fillText(
         isVi ? 'BỨC THƯ NHỎ GỬI THẦY / CÔ' : 'A SMALL NOTE TO MY INSTRUCTOR',
         PAGE_W / 2,
@@ -986,11 +1129,11 @@ export async function exportWebsitePdf(
       );
 
       ctx.fillStyle = '#000000';
-      ctx.font = 'italic 44px "Cormorant Garamond", Georgia, serif';
+      ctx.font = 'italic 44px "Dancing Script", "Lora", Georgia, serif';
       ctx.fillText(isVi ? 'Kính gửi Thầy / Cô,' : 'Dear Instructor,', PAGE_W / 2, ly + 150);
 
       ctx.fillStyle = '#000000';
-      ctx.font = 'italic 30px "Cormorant Garamond", Georgia, serif';
+      ctx.font = 'italic 30px "Dancing Script", "Lora", Georgia, serif';
       const letterBody = isVi
         ? 'Từng góc nhỏ trong trang web này đều được em gói ghém bằng cả sự chỉn chu, lòng biết ơn và chút mơ mộng của riêng mình.\n\nCảm ơn Thầy / Cô đã dành thời gian lắng nghe, xem qua từng trang kỷ niệm và bài tập của em. Nếu có một điều ước thật khẽ cho bài thi kết thúc học phần này, em chỉ mong công sức nhỏ bé ấy sẽ chạm được tới sự yêu mến của Thầy / Cô — và được ưu ái bằng một con điểm thật tròn trịa, rực rỡ ạ!'
         : 'Every quiet detail across this website was crafted with care, gratitude, and a touch of my own daydreaming.\n\nThank you sincerely for taking the time to explore my work and memories. If I may make one gentle wish for this final course project, I hope the heart poured into it shines through — and earns a warm, bright grade.';
@@ -1008,7 +1151,7 @@ export async function exportWebsitePdf(
       ctx.stroke();
 
       ctx.fillStyle = '#000000';
-      ctx.font = 'italic 36px "Cormorant Garamond", Georgia, serif';
+      ctx.font = 'italic 36px "Dancing Script", "Lora", Georgia, serif';
       ctx.fillText(
         isVi ? 'Thân mến, học trò nhỏ luôn trân quý' : 'With warm gratitude, your student',
         PAGE_W / 2,
@@ -1027,7 +1170,7 @@ export async function exportWebsitePdf(
 
       ctx.textAlign = 'left';
       ctx.fillStyle = '#e6b85c';
-      ctx.font = '600 18px "Plus Jakarta Sans", sans-serif';
+      ctx.font = '600 18px "Lora", Georgia, serif';
       ctx.fillText(
         isVi ? 'THÔNG TIN LIÊN HỆ' : 'CONTACT DETAILS',
         lx + 46,
@@ -1055,11 +1198,11 @@ export async function exportWebsitePdf(
       fields.forEach(([label, value], i) => {
         const fy = cy + 118 + i * 58;
         ctx.fillStyle = '#a99383';
-        ctx.font = '500 19px "Plus Jakarta Sans", sans-serif';
+        ctx.font = '500 19px "Lora", Georgia, serif';
         ctx.fillText(label, lx + 46, fy);
 
         ctx.fillStyle = value === '—' ? '#7a6359' : '#fff5ea';
-        ctx.font = '400 22px "Plus Jakarta Sans", sans-serif';
+        ctx.font = '400 22px "Lora", Georgia, serif';
         ctx.fillText(value, lx + 270, fy, lw - 316);
 
         if (i < fields.length - 1) {
@@ -1140,7 +1283,7 @@ export async function exportWebsitePdf(
 
       ctx.textAlign = 'left';
       ctx.fillStyle = '#e6b85c';
-      ctx.font = '600 16px "Plus Jakarta Sans", sans-serif';
+      ctx.font = '600 16px "Lora", Georgia, serif';
       ctx.fillText(isVi ? 'CẤU HÌNH TRÁI TIM 3D' : '3D HEART SPECIFICATION', sx, hy + 62);
 
       const specs: [string, string][] = isVi
@@ -1162,16 +1305,16 @@ export async function exportWebsitePdf(
       specs.forEach(([k, v], i) => {
         const sy = hy + 114 + i * 48;
         ctx.fillStyle = '#a99383';
-        ctx.font = '500 18px "Plus Jakarta Sans", sans-serif';
+        ctx.font = '500 18px "Lora", Georgia, serif';
         ctx.fillText(k, sx, sy);
 
         ctx.fillStyle = '#fff5ea';
-        ctx.font = '500 19.5px "Plus Jakarta Sans", sans-serif';
+        ctx.font = '500 19.5px "Lora", Georgia, serif';
         ctx.fillText(v, sx + 148, sy, sw - 148);
       });
 
       ctx.fillStyle = '#f5d896';
-      ctx.font = 'italic 22px "Cormorant Garamond", Georgia, serif';
+      ctx.font = 'italic 22px "Dancing Script", "Lora", Georgia, serif';
       const noteLines = wrapLines(ctx, `“${config.note}”`, sw, 2);
       noteLines.forEach((line, i) => {
         ctx.fillText(line, sx, hy + 362 + i * 28);
@@ -1194,7 +1337,7 @@ export async function exportWebsitePdf(
 
       ctx.textAlign = 'left';
       ctx.fillStyle = '#e6b85c';
-      ctx.font = '600 18px "Plus Jakarta Sans", sans-serif';
+      ctx.font = '600 18px "Lora", Georgia, serif';
       ctx.fillText(
         isVi ? 'CHẤM ĐIỂM & NHẬN XÉT' : 'RATINGS & COMMENTS',
         hx + 40,
@@ -1204,7 +1347,7 @@ export async function exportWebsitePdf(
       if (avgScore) {
         ctx.textAlign = 'right';
         ctx.fillStyle = '#fae3a8';
-        ctx.font = '600 22px "Plus Jakarta Sans", sans-serif';
+        ctx.font = '600 22px "Lora", Georgia, serif';
         ctx.fillText(
           `${avgScore} / 5 ★  (${reviews.length})`,
           hx + hw - 40,
@@ -1215,7 +1358,7 @@ export async function exportWebsitePdf(
       if (reviews.length === 0) {
         ctx.textAlign = 'center';
         ctx.fillStyle = '#a99383';
-        ctx.font = 'italic 24px "Cormorant Garamond", Georgia, serif';
+        ctx.font = 'italic 24px "Dancing Script", "Lora", Georgia, serif';
         ctx.fillText(
           isVi
             ? 'Chưa có nhận xét nào được lưu. Mời Thầy / Cô và bạn bè chấm điểm ở mục Nhận xét!'
@@ -1235,11 +1378,11 @@ export async function exportWebsitePdf(
 
           ctx.textAlign = 'left';
           ctx.fillStyle = '#fff5ea';
-          ctx.font = '600 19px "Plus Jakarta Sans", sans-serif';
+          ctx.font = '600 19px "Lora", Georgia, serif';
           ctx.fillText(rev.author || (isVi ? 'Ẩn danh' : 'Guest'), hx + 58, itemY + 34);
 
           ctx.fillStyle = '#e6b85c';
-          ctx.font = '500 18px "Plus Jakarta Sans", sans-serif';
+          ctx.font = '500 18px "Lora", Georgia, serif';
           ctx.textAlign = 'right';
           ctx.fillText(
             `${'★'.repeat(Math.max(1, Math.min(5, rev.rating)))} (${rev.rating}/5)`,
@@ -1249,7 +1392,7 @@ export async function exportWebsitePdf(
 
           ctx.textAlign = 'left';
           ctx.fillStyle = '#dfd0c2';
-          ctx.font = '400 18px "Plus Jakarta Sans", sans-serif';
+          ctx.font = '400 18px "Lora", Georgia, serif';
           const rLines = wrapLines(ctx, rev.comment, hw - 116, 2);
           rLines.forEach((line, li) => {
             ctx.fillText(line, hx + 58, itemY + 66 + li * 24);

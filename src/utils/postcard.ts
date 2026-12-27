@@ -97,11 +97,11 @@ export function downloadPostcardPng(
       // Dedication typography
       ctx.textAlign = 'center';
       ctx.fillStyle = 'rgba(230, 184, 92, 0.85)';
-      ctx.font = '500 22px Georgia, serif';
+      ctx.font = '500 22px "Lora", Georgia, serif';
       ctx.fillText(`For ${config.to || 'My Dearest'}`, w * 0.5, 1138);
 
       ctx.fillStyle = '#f8f1e7';
-      ctx.font = 'italic 42px Georgia, serif';
+      ctx.font = '600 46px "Dancing Script", "Lora", Georgia, serif';
       const noteLines = wrapText(
         ctx,
         config.note || "You don't need a special occasion to say I love you.",
@@ -119,7 +119,7 @@ export function downloadPostcardPng(
       ctx.stroke();
 
       ctx.fillStyle = '#d4b27a';
-      ctx.font = 'italic 28px Georgia, serif';
+      ctx.font = 'italic 28px "Lora", Georgia, serif';
       ctx.fillText(`— ${config.from || 'Your Valentine'}`, w * 0.5, 1412);
 
       const link = document.createElement('a');

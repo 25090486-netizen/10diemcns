@@ -52,7 +52,8 @@ type CabinetDisplayFile =
       blob?: undefined;
     };
 
-const IS_CABINETS_LOCKED = FIXED_CABINET_FILES.length > 0;
+const isCabinetLocked = (cabinetId: number) =>
+  FIXED_CABINET_FILES.some((f) => f.cabinetId === cabinetId);
 
 const CABINET_IDS = [1, 2, 3, 4, 5, 6, 7] as const;
 const NOTES_STORAGE_KEY = 'valentime_cabinet_notes_v1';
@@ -233,11 +234,9 @@ export function ExercisesView({ locale }: ExercisesViewProps) {
         });
       }
     });
-    if (!IS_CABINETS_LOCKED) {
-      for (const f of files) {
-        if (grouped[f.cabinetId]) {
-          grouped[f.cabinetId].push(f);
-        }
+    for (const f of files) {
+      if (grouped[f.cabinetId] && !isCabinetLocked(f.cabinetId)) {
+        grouped[f.cabinetId].push(f);
       }
     }
     return grouped;
@@ -302,19 +301,21 @@ export function ExercisesView({ locale }: ExercisesViewProps) {
   }, [previewFile]);
 
   const openCabinet = (id: number) => {
+    const firstFile = filesByCabinet[id]?.[0] ?? null;
     setSelectedCabinetId(id);
     setOpenCabinetId(id);
-    setPreviewFileId(null);
+    setPreviewFileId(firstFile ? firstFile.id : null);
     setModalTab('preview');
     setNoteError('');
   };
 
   const stepCabinet = (delta: number) => {
     const next = Math.max(1, Math.min(7, selectedCabinetId + delta));
+    const firstFile = filesByCabinet[next]?.[0] ?? null;
     setSelectedCabinetId(next);
     if (openCabinetId !== null) {
       setOpenCabinetId(next);
-      setPreviewFileId(null);
+      setPreviewFileId(firstFile ? firstFile.id : null);
       setNoteError('');
     }
   };
@@ -356,7 +357,7 @@ export function ExercisesView({ locale }: ExercisesViewProps) {
     e.preventDefault();
     e.stopPropagation();
     setDragOverCabinet(null);
-    if (!IS_CABINETS_LOCKED) {
+    if (!isCabinetLocked(cabinetId)) {
       void handleAddFiles(cabinetId, e.dataTransfer.files);
     }
     setSelectedCabinetId(cabinetId);
@@ -368,7 +369,7 @@ export function ExercisesView({ locale }: ExercisesViewProps) {
     e.preventDefault();
     e.stopPropagation();
     setDragOverCabinet(null);
-    if (!IS_CABINETS_LOCKED && openCabinetId !== null) {
+    if (openCabinetId !== null && !isCabinetLocked(openCabinetId)) {
       void handleAddFiles(openCabinetId, e.dataTransfer.files);
     }
   };
@@ -622,7 +623,7 @@ export function ExercisesView({ locale }: ExercisesViewProps) {
                     className="w-5 h-5 fill-[#b82040] text-[#e6b85c] shrink-0"
                     strokeWidth={1.5}
                   />
-                  {IS_CABINETS_LOCKED ? (
+                  {isCabinetLocked(openCabinetId) ? (
                     <h3 className="font-display text-2xl sm:text-3xl font-medium text-[#f8f1e7] truncate flex-1">
                       {getTitle(openCabinetId)}
                     </h3>
@@ -642,7 +643,7 @@ export function ExercisesView({ locale }: ExercisesViewProps) {
                 </div>
 
                 <div className="flex items-center gap-3 shrink-0">
-                  {!IS_CABINETS_LOCKED && (
+                  {!isCabinetLocked(openCabinetId) && (
                     <button
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
@@ -661,7 +662,7 @@ export function ExercisesView({ locale }: ExercisesViewProps) {
                     <X className="w-4 h-4" />
                   </button>
                 </div>
-                {!IS_CABINETS_LOCKED && (
+                {!isCabinetLocked(openCabinetId) && (
                   <input
                     ref={fileInputRef}
                     type="file"
@@ -677,7 +678,7 @@ export function ExercisesView({ locale }: ExercisesViewProps) {
                 {/* Left: File List */}
                 <div className="md:col-span-5 border-b md:border-b-0 md:border-r border-[#e6b85c]/15 overflow-y-auto dock-scroll p-4 space-y-2">
                   {activeFiles.length === 0 ? (
-                    IS_CABINETS_LOCKED ? (
+                    isCabinetLocked(openCabinetId) ? (
                       <div className="w-full h-full min-h-[180px] flex flex-col items-center justify-center gap-2.5 p-6 text-center border border-[#e6b85c]/20 text-[#c8b6a6]">
                         <FileText className="w-6 h-6 text-[#e6b85c]/60" />
                         <span className="text-[13px] leading-relaxed">

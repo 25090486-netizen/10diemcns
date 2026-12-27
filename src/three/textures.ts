@@ -260,13 +260,13 @@ export function createProceduralTextures(
   pCtx.lineWidth = 2;
   pCtx.strokeRect(62, 62, 900, 900);
 
-  // Letter copy (sharp Vietnamese serif script)
+  // Letter copy (sharp Vietnamese cursive script)
   pCtx.fillStyle = '#000000';
   pCtx.textAlign = 'center';
-  pCtx.font = 'italic 52px "Cormorant Garamond", Georgia, serif';
+  pCtx.font = '600 58px "Dancing Script", "Lora", Georgia, serif';
   pCtx.fillText('Kính gửi Thầy / Cô,', 512, 185);
 
-  pCtx.font = 'italic 34px "Cormorant Garamond", Georgia, serif';
+  pCtx.font = 'italic 33px "Lora", Georgia, serif';
   pCtx.fillStyle = '#000000';
   const lines = [
     'Từng góc nhỏ trong trang web này',
@@ -293,7 +293,7 @@ export function createProceduralTextures(
   pCtx.stroke();
 
   pCtx.fillStyle = '#000000';
-  pCtx.font = 'italic 46px "Cormorant Garamond", Georgia, serif';
+  pCtx.font = '600 52px "Dancing Script", "Lora", Georgia, serif';
   pCtx.fillText('Thân mến, học trò nhỏ', 512, 892);
 
   const parchmentColor = new THREE.CanvasTexture(pCanvas);

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { CommentPanel } from './components/CommentPanel';
 import { CustomizerDock } from './components/CustomizerDock';
 import { IntroProfileView } from './components/IntroProfileView';
+import { LessonsView } from './components/LessonsView';
 import { SharedRevealOverlay } from './components/SharedRevealOverlay';
 import { StoryOverlay } from './components/StoryOverlay';
 import { TopNav, type PdfExportStatus } from './components/TopNav';
@@ -46,6 +47,7 @@ export default function App() {
   const [contextLost, setContextLost] = useState<boolean>(false);
   const [commentOpen, setCommentOpen] = useState<boolean>(false);
   const [showIntro, setShowIntro] = useState<boolean>(false);
+  const [showLessons, setShowLessons] = useState<boolean>(false);
   const [locale, setLocale] = useState<UiLocale>(() => {
     try {
       const saved = window.localStorage.getItem('valentime_locale');
@@ -80,6 +82,8 @@ export default function App() {
   isSharedRef.current = isSharedMode;
   const showIntroRef = useRef(showIntro);
   showIntroRef.current = showIntro;
+  const showLessonsRef = useRef(showLessons);
+  showLessonsRef.current = showLessons;
 
   // Mount Three.js WebGL scene once inside dedicated isolated container
   useEffect(() => {
@@ -130,6 +134,7 @@ export default function App() {
       Math.min(STORY_CHAPTERS.length - 1, nextIndex),
     );
     setShowIntro(false);
+    setShowLessons(false);
     setIsSharedMode(false);
     if (clamped === 4) {
       setDockCollapsed(false);
@@ -140,6 +145,7 @@ export default function App() {
 
   const handleGoHome = useCallback(() => {
     setShowIntro(false);
+    setShowLessons(false);
     setIsSharedMode(false);
     setActiveChapter(0);
     audioRef.current?.playChime(0.92);
@@ -147,9 +153,18 @@ export default function App() {
 
   const handleSelectIntro = useCallback(() => {
     setIsSharedMode(false);
+    setShowLessons(false);
     setShowIntro(true);
     setActiveChapter(0);
     audioRef.current?.playChime(1.0);
+  }, []);
+
+  const handleSelectLessons = useCallback(() => {
+    setIsSharedMode(false);
+    setShowIntro(false);
+    setShowLessons(true);
+    setActiveChapter(0);
+    audioRef.current?.playChime(1.06);
   }, []);
 
   const handleChangeConfig = useCallback((next: HeartConfig) => {
@@ -235,7 +250,8 @@ export default function App() {
         }
         return;
       }
-      if (isSharedRef.current || showIntroRef.current) return;
+      if (isSharedRef.current || showIntroRef.current || showLessonsRef.current)
+        return;
       if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
         if (activeChapterRef.current < STORY_CHAPTERS.length - 1) {
           handleSelectChapter(activeChapterRef.current + 1);
@@ -250,12 +266,13 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [handleSelectChapter]);
 
-  // Smooth scroll-wheel chapter stepping in Story chapters (disabled in Atelier/Orbit/Intro mode)
+  // Smooth scroll-wheel chapter stepping in Story chapters (disabled in Atelier/Orbit/Intro/Lessons mode)
   useEffect(() => {
     const onWheel = (e: WheelEvent) => {
       if (
         isSharedRef.current ||
         showIntroRef.current ||
+        showLessonsRef.current ||
         activeChapterRef.current === 4
       ) {
         return;
@@ -309,11 +326,13 @@ export default function App() {
         activeChapter={activeChapter}
         isSharedMode={isSharedMode}
         showIntro={showIntro}
+        showLessons={showLessons}
         locale={locale}
         commentOpen={commentOpen}
         pdfStatus={pdfStatus}
         onGoHome={handleGoHome}
         onSelectIntro={handleSelectIntro}
+        onSelectLessons={handleSelectLessons}
         onSelectChapter={handleSelectChapter}
         onToggleComment={() => setCommentOpen((prev) => !prev)}
         onSelectLocale={handleSelectLocale}
@@ -333,8 +352,11 @@ export default function App() {
       {/* Personal Photo & Bio Introduction view */}
       {!isSharedMode && showIntro && <IntroProfileView locale={locale} />}
 
+      {/* Reflections, Personal Letter & 7 Lessons Summary view */}
+      {!isSharedMode && showLessons && <LessonsView locale={locale} />}
+
       {/* Storytelling Chapters / Home / Exercises (0..3) */}
-      {!isSharedMode && !showIntro && activeChapter < 4 && (
+      {!isSharedMode && !showIntro && !showLessons && activeChapter < 4 && (
         <StoryOverlay
           activeChapter={activeChapter}
           audioEnabled={audioEnabled}
@@ -345,7 +367,7 @@ export default function App() {
       )}
 
       {/* Interactive 3D Heart Customizer (Chapter 4) */}
-      {!isSharedMode && !showIntro && activeChapter === 4 && (
+      {!isSharedMode && !showIntro && !showLessons && activeChapter === 4 && (
         <>
           <div className="pointer-events-none fixed top-24 left-1/2 -translate-x-1/2 z-10 text-center px-6">
             <div className="text-[12px] tracking-wide text-[#e6b85c]">
