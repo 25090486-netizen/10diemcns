@@ -22,9 +22,9 @@ interface ContactInfo {
 }
 
 const DEFAULT_CONTACT: ContactInfo = {
-  fullName: '',
-  studentId: '',
-  email: '',
+  fullName: 'Nguyễn Thị Phương Anh',
+  studentId: '25090486 - 25TH2',
+  email: '25090486@vnu.edu.vn',
   phone: '',
   social: '',
   note: '',
@@ -90,7 +90,14 @@ export function ContactInfoView({
       const raw = window.localStorage.getItem(CONTACT_KEY);
       if (raw) {
         const parsed = JSON.parse(raw) as Partial<ContactInfo>;
-        return { ...DEFAULT_CONTACT, ...parsed };
+        return {
+          fullName: parsed.fullName?.trim() || DEFAULT_CONTACT.fullName,
+          studentId: parsed.studentId?.trim() || DEFAULT_CONTACT.studentId,
+          email: parsed.email?.trim() || DEFAULT_CONTACT.email,
+          phone: parsed.phone ?? DEFAULT_CONTACT.phone,
+          social: parsed.social ?? DEFAULT_CONTACT.social,
+          note: parsed.note ?? DEFAULT_CONTACT.note,
+        };
       }
     } catch {
       // Ignore storage error

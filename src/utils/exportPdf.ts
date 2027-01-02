@@ -1,8 +1,4 @@
 import { jsPDF } from 'jspdf';
-import memoryRosesUrl from '../assets/images/memory_blush_roses_1797811491838.jpg';
-import memoryCafeUrl from '../assets/images/memory_candlelight_cafe_1797811491791.jpg';
-import memoryWindowUrl from '../assets/images/memory_rainy_window_1797811492327.jpg';
-import memoryLetterUrl from '../assets/images/memory_wax_letter_1797811493537.jpg';
 import {
   FIXED_CABINET_FILES,
   FIXED_CABINET_TITLES,
@@ -218,67 +214,12 @@ const DEFAULT_POSES: PoseRow[] = [
   },
 ];
 
-const STATIC_FILM_IMAGE_MAP: Record<string, string> = {
-  'film-1': memoryCafeUrl,
-  'film-2': memoryRosesUrl,
-  'film-3': memoryWindowUrl,
-  'film-4': memoryLetterUrl,
-};
-
-const DEFAULT_FILM_MEMORIES: StoredFilmMemory[] = [
-  {
-    id: 'film-1',
-    order: 1,
-    titleVi: 'Chiều Hẹn Bên Nến',
-    titleEn: 'Candlelit Dusk',
-    dateStamp: '2024 · 02 · 14',
-    noteVi: 'Hai tách trà còn ấm, ngọn nến khẽ rung giữa góc phố chiều.',
-    noteEn: 'Two warm teacups and a single candle glowing at dusk.',
-    filter: 'warm',
-    defaultImage: memoryCafeUrl,
-    imageBlob: null,
-    updatedAt: 0,
-  },
-  {
-    id: 'film-2',
-    order: 2,
-    titleVi: 'Nắng Sớm & Hồng Phấn',
-    titleEn: 'Blush Roses in Sun',
-    dateStamp: '2024 · 05 · 20',
-    noteVi: 'Bó hồng phấn gói giấy cũ, dịu dàng như tia nắng đầu mùa.',
-    noteEn: 'Blush roses in aged parchment bathed in late afternoon light.',
-    filter: 'faded',
-    defaultImage: memoryRosesUrl,
-    imageBlob: null,
-    updatedAt: 0,
-  },
-  {
-    id: 'film-3',
-    order: 3,
-    titleVi: 'Góc Cửa Mưa Rơi',
-    titleEn: 'Twilight Rain Window',
-    dateStamp: '2024 · 10 · 18',
-    noteVi: 'Đèn phố nhòe qua khung kính ướt, thời gian như chậm lại.',
-    noteEn: 'Streetlamps softened by rain through an arched twilight window.',
-    filter: 'mono',
-    defaultImage: memoryWindowUrl,
-    imageBlob: null,
-    updatedAt: 0,
-  },
-  {
-    id: 'film-4',
-    order: 4,
-    titleVi: 'Bức Thư Niêm Sáp',
-    titleEn: 'Wax-Sealed Promise',
-    dateStamp: '2025 · 01 · 01',
-    noteVi: 'Cánh hoa ép khô cùng dấu sáp đỏ giữ trọn một lời thương.',
-    noteEn: 'A pressed rose petal and crimson wax seal on dark velvet.',
-    filter: 'warm',
-    defaultImage: memoryLetterUrl,
-    imageBlob: null,
-    updatedAt: 0,
-  },
-];
+const REMOVED_DEFAULT_FILM_IDS = new Set([
+  'film-1',
+  'film-2',
+  'film-3',
+  'film-4',
+]);
 
 const DEFAULT_CABINET_NAMES: Record<UiLocale, Record<number, string>> = {
   vi: {
@@ -657,9 +598,9 @@ export async function exportWebsitePdf(
         ? savedPosesRaw
         : DEFAULT_POSES;
 
-    const storedFilm = await loadFilmMemories();
-    const filmMemories =
-      storedFilm.length > 0 ? storedFilm : DEFAULT_FILM_MEMORIES;
+    const filmMemories = (await loadFilmMemories()).filter(
+      (m) => !(REMOVED_DEFAULT_FILM_IDS.has(m.id) && !m.imageBlob),
+    );
     const filmCommentsMap = readJson<Record<string, FilmCommentRow[]>>(
       FILM_COMMENTS_KEY,
       {},
@@ -700,12 +641,10 @@ export async function exportWebsitePdf(
           objectUrlsToRevoke.push(url);
           return loadImage(url);
         }
-        const staticFallback = STATIC_FILM_IMAGE_MAP[m.id];
-        if (staticFallback) return loadImage(staticFallback);
         if (m.defaultImage && !m.defaultImage.startsWith('/src/')) {
           return loadImage(assetUrl(m.defaultImage));
         }
-        return loadImage(memoryCafeUrl);
+        return null;
       }),
     );
 
@@ -1066,7 +1005,7 @@ export async function exportWebsitePdf(
             ['CHƯƠNG 02', 'Kho Lưu Trữ 7 Bài Tập (B1–B7)', 'Bảng danh mục tệp PDF thực tế, tóm tắt và nhận xét từng ngăn', '04'],
             ['CHƯƠNG 03', 'Tâm Thư & Bài Học Rút Ra', 'Tâm thư học phần và bảng đối chiếu kinh nghiệm sau 7 bài', '05'],
             ['CHƯƠNG 04', 'Tổng Kết Năng Lực & Kết Luận', 'Ba trụ cột cốt lõi và bản đồ bao phủ năng lực số', '06'],
-            ['CHƯƠNG 05', 'Trải Nghiệm · Cuộn Phim 35mm', 'Bốn khung ảnh hoài niệm kèm bình luận kỷ niệm', '07'],
+            ['CHƯƠNG 05', 'Trải Nghiệm · Cuộn Phim 35mm', 'Các khung ảnh hoài niệm kèm bình luận kỷ niệm', '07'],
             ['CHƯƠNG 06', 'Bức Thư, Liên Hệ & Kỷ Vật 3D', 'Lời gửi Thầy / Cô, thông tin liên hệ và tổng hợp đánh giá', '08'],
           ]
         : [
@@ -1981,98 +1920,111 @@ export async function exportWebsitePdf(
       const fImgH = Math.round(fW * 0.62);
       const fCardH = fImgH + 128;
 
-      filmMemories.slice(0, 4).forEach((mem, idx) => {
-        const col = idx % fCols;
-        const row = Math.floor(idx / fCols);
-        const x = sheetX + 42 + col * (fW + fGapX);
-        const y = sheetY + 64 + row * (fCardH + fGapY);
+      if (filmMemories.length === 0) {
+        ctx.textAlign = 'center';
+        ctx.fillStyle = 'rgba(229, 185, 98, 0.72)';
+        ctx.font = '600 22px "Lora", Georgia, serif';
+        ctx.fillText(
+          isVi
+            ? 'Hiện chưa có ảnh kỷ niệm nào trong cuộn phim.'
+            : 'No memory frames are currently in this film reel.',
+          sheetX + sheetW / 2,
+          sheetY + sheetH / 2,
+        );
+      } else {
+        filmMemories.slice(0, 4).forEach((mem, idx) => {
+          const col = idx % fCols;
+          const row = Math.floor(idx / fCols);
+          const x = sheetX + 42 + col * (fW + fGapX);
+          const y = sheetY + 64 + row * (fCardH + fGapY);
 
-        ctx.textAlign = 'left';
-        ctx.fillStyle = 'rgba(229, 185, 98, 0.85)';
-        ctx.font = '600 13px ui-monospace, monospace';
-        ctx.fillText(`FRAME 0${idx + 1}A  ·  ROSE ERA 400`, x, y);
-        ctx.textAlign = 'right';
-        ctx.fillText(mem.dateStamp, x + fW, y);
+          ctx.textAlign = 'left';
+          ctx.fillStyle = 'rgba(229, 185, 98, 0.85)';
+          ctx.font = '600 13px ui-monospace, monospace';
+          ctx.fillText(`FRAME 0${idx + 1}A  ·  ROSE ERA 400`, x, y);
+          ctx.textAlign = 'right';
+          ctx.fillText(mem.dateStamp, x + fW, y);
 
-        const img = filmImgs[idx];
-        const imgY = y + 12;
-        if (img) {
-          drawCoverImage(
-            ctx,
-            img,
-            x,
-            imgY,
-            fW,
-            fImgH,
-            6,
-            0.5,
-            filmFilterCss(mem.filter),
+          const img = filmImgs[idx];
+          const imgY = y + 12;
+          if (img) {
+            drawCoverImage(
+              ctx,
+              img,
+              x,
+              imgY,
+              fW,
+              fImgH,
+              6,
+              0.5,
+              filmFilterCss(mem.filter),
+            );
+          } else {
+            ctx.fillStyle = '#241814';
+            ctx.fillRect(x, imgY, fW, fImgH);
+          }
+
+          // Subtle warm vignette
+          const vig = ctx.createRadialGradient(
+            x + fW / 2,
+            imgY + fImgH / 2,
+            fW * 0.28,
+            x + fW / 2,
+            imgY + fImgH / 2,
+            fW * 0.65,
           );
-        } else {
-          ctx.fillStyle = '#241814';
+          vig.addColorStop(0, 'rgba(0,0,0,0)');
+          vig.addColorStop(1, 'rgba(14,5,3,0.45)');
+          ctx.fillStyle = vig;
           ctx.fillRect(x, imgY, fW, fImgH);
-        }
 
-        // Subtle warm vignette
-        const vig = ctx.createRadialGradient(
-          x + fW / 2,
-          imgY + fImgH / 2,
-          fW * 0.28,
-          x + fW / 2,
-          imgY + fImgH / 2,
-          fW * 0.65,
-        );
-        vig.addColorStop(0, 'rgba(0,0,0,0)');
-        vig.addColorStop(1, 'rgba(14,5,3,0.45)');
-        ctx.fillStyle = vig;
-        ctx.fillRect(x, imgY, fW, fImgH);
+          ctx.strokeStyle = 'rgba(229, 185, 98, 0.44)';
+          ctx.lineWidth = 1.4;
+          ctx.strokeRect(x, imgY, fW, fImgH);
 
-        ctx.strokeStyle = 'rgba(229, 185, 98, 0.44)';
-        ctx.lineWidth = 1.4;
-        ctx.strokeRect(x, imgY, fW, fImgH);
+          // Amber quartz date stamp
+          ctx.textAlign = 'right';
+          ctx.fillStyle = 'rgba(255, 192, 102, 0.94)';
+          ctx.font = '600 16px ui-monospace, monospace';
+          ctx.fillText(mem.dateStamp, x + fW - 12, imgY + fImgH - 12);
 
-        // Amber quartz date stamp
-        ctx.textAlign = 'right';
-        ctx.fillStyle = 'rgba(255, 192, 102, 0.94)';
-        ctx.font = '600 16px ui-monospace, monospace';
-        ctx.fillText(mem.dateStamp, x + fW - 12, imgY + fImgH - 12);
+          // Title & caption
+          const commentsForFrame = filmCommentsMap[mem.id] ?? [];
+          ctx.textAlign = 'left';
+          ctx.fillStyle = '#FFF2DF';
+          ctx.font = '700 21px "Lora", Georgia, serif';
+          ctx.fillText(
+            isVi ? mem.titleVi : mem.titleEn,
+            x,
+            imgY + fImgH + 34,
+            fW - 90,
+          );
 
-        // Title & caption
-        const commentsForFrame = filmCommentsMap[mem.id] ?? [];
-        ctx.textAlign = 'left';
-        ctx.fillStyle = '#FFF2DF';
-        ctx.font = '700 21px "Lora", Georgia, serif';
-        ctx.fillText(
-          isVi ? mem.titleVi : mem.titleEn,
-          x,
-          imgY + fImgH + 34,
-          fW - 90,
-        );
+          ctx.textAlign = 'right';
+          ctx.fillStyle = PALETTE.goldBright;
+          ctx.font = '500 12.5px "Lora", Georgia, serif';
+          ctx.fillText(
+            commentsForFrame.length > 0
+              ? `${commentsForFrame.length} ${isVi ? 'bình luận' : 'note(s)'}`
+              : '',
+            x + fW,
+            imgY + fImgH + 33,
+          );
 
-        ctx.textAlign = 'right';
-        ctx.fillStyle = PALETTE.goldBright;
-        ctx.font = '500 12.5px "Lora", Georgia, serif';
-        ctx.fillText(
-          commentsForFrame.length > 0
-            ? `${commentsForFrame.length} ${isVi ? 'bình luận' : 'note(s)'}`
-            : '',
-          x + fW,
-          imgY + fImgH + 33,
-        );
-
-        ctx.textAlign = 'left';
-        ctx.fillStyle = '#D4BEA8';
-        ctx.font = '400 14.5px "Lora", Georgia, serif';
-        const capLines = wrapLines(
-          ctx,
-          isVi ? mem.noteVi : mem.noteEn,
-          fW,
-          2,
-        );
-        capLines.forEach((line, li) => {
-          ctx.fillText(line, x, imgY + fImgH + 62 + li * 21);
+          ctx.textAlign = 'left';
+          ctx.fillStyle = '#D4BEA8';
+          ctx.font = '400 14.5px "Lora", Georgia, serif';
+          const capLines = wrapLines(
+            ctx,
+            isVi ? mem.noteVi : mem.noteEn,
+            fW,
+            2,
+          );
+          capLines.forEach((line, li) => {
+            ctx.fillText(line, x, imgY + fImgH + 62 + li * 21);
+          });
         });
-      });
+      }
 
       cursorY = sheetY + sheetH + 30;
 

@@ -25,6 +25,7 @@ import type { UiLocale } from '../types/valentime';
 import { assetUrl } from '../utils/assetUrl';
 import { OWNER_EMAIL, sendCommentEmail } from '../utils/emailNotify';
 import {
+  deleteFilmMemory,
   loadFilmMemories,
   type FilmFilterId,
   type StoredFilmMemory,
@@ -45,52 +46,9 @@ interface FilmComment {
 
 const FILM_COMMENTS_KEY = 'valentime_film_comments_v1';
 
-const DEFAULT_MEMORIES: Omit<StoredFilmMemory, 'imageBlob' | 'updatedAt'>[] = [
-  {
-    id: 'film-1',
-    order: 1,
-    titleVi: 'Chiều Hẹn Bên Nến',
-    titleEn: 'Candlelit Dusk',
-    dateStamp: '2024 · 02 · 14',
-    noteVi: 'Hai tách trà còn ấm, ngọn nến khẽ rung giữa góc phố chiều.',
-    noteEn: 'Two warm teacups and a single candle glowing at dusk.',
-    filter: 'warm',
-    defaultImage: '/src/assets/images/memory_candlelight_cafe_1797811491791.jpg',
-  },
-  {
-    id: 'film-2',
-    order: 2,
-    titleVi: 'Nắng Sớm & Hồng Phấn',
-    titleEn: 'Blush Roses in Sun',
-    dateStamp: '2024 · 05 · 20',
-    noteVi: 'Bó hồng phấn gói giấy cũ, dịu dàng như tia nắng đầu mùa.',
-    noteEn: 'Blush roses in aged parchment bathed in late afternoon light.',
-    filter: 'faded',
-    defaultImage: '/src/assets/images/memory_blush_roses_1797811491838.jpg',
-  },
-  {
-    id: 'film-3',
-    order: 3,
-    titleVi: 'Góc Cửa Mưa Rơi',
-    titleEn: 'Twilight Rain Window',
-    dateStamp: '2024 · 10 · 18',
-    noteVi: 'Đèn phố nhòe qua khung kính ướt, thời gian như chậm lại.',
-    noteEn: 'Streetlamps softened by rain through an arched twilight window.',
-    filter: 'mono',
-    defaultImage: '/src/assets/images/memory_rainy_window_1797811492327.jpg',
-  },
-  {
-    id: 'film-4',
-    order: 4,
-    titleVi: 'Bức Thư Niêm Sáp',
-    titleEn: 'Wax-Sealed Promise',
-    dateStamp: '2025 · 01 · 01',
-    noteVi: 'Cánh hoa ép khô cùng dấu sáp đỏ giữ trọn một lời thương.',
-    noteEn: 'A pressed rose petal and crimson wax seal on dark velvet.',
-    filter: 'warm',
-    defaultImage: '/src/assets/images/memory_wax_letter_1797811493537.jpg',
-  },
-];
+const REMOVED_DEFAULT_IDS = new Set(['film-1', 'film-2', 'film-3', 'film-4']);
+
+const DEFAULT_MEMORIES: Omit<StoredFilmMemory, 'imageBlob' | 'updatedAt'>[] = [];
 
 const FILTER_CLASS_MAP: Record<FilmFilterId, string> = {
   warm: 'film-filter-warm',
@@ -117,6 +75,7 @@ const COPY = {
     submit: 'Gửi nhận xét',
     sending: 'Đang gửi...',
     emptyComments: 'Chưa có bình luận cho khung hình này.',
+    emptyReel: 'Hiện chưa có ảnh kỷ niệm nào trong cuộn phim.',
     errorAuthor: 'Vui lòng nhập tên để chủ trang biết ai bình luận.',
     errorText: 'Vui lòng nhập nội dung bình luận.',
     statusSent: `Đã lưu & gửi về ${OWNER_EMAIL}`,
@@ -140,6 +99,7 @@ const COPY = {
     submit: 'Post & Notify',
     sending: 'Sending...',
     emptyComments: 'No comments for this frame yet.',
+    emptyReel: 'No memory frames are currently in this film reel.',
     errorAuthor: 'Please enter your name so the author knows who commented.',
     errorText: 'Please write a short comment.',
     statusSent: `Saved & emailed to ${OWNER_EMAIL}`,
@@ -195,12 +155,20 @@ export function FilmReelView({ locale }: FilmReelViewProps) {
   const stripRef = useRef<HTMLDivElement | null>(null);
   const touchStartX = useRef<number | null>(null);
 
-  // Hydrate persisted memories from IndexedDB (falling back to the 4 curated defaults)
+  // Hydrate persisted memories from IndexedDB (removing unmodified default stock photos)
   useEffect(() => {
     let active = true;
     loadFilmMemories().then((rows) => {
-      if (!active || rows.length === 0) return;
-      setMemories(rows);
+      if (!active) return;
+      const keep: StoredFilmMemory[] = [];
+      for (const m of rows) {
+        if (REMOVED_DEFAULT_IDS.has(m.id) && !m.imageBlob) {
+          void deleteFilmMemory(m.id);
+        } else {
+          keep.push(m);
+        }
+      }
+      setMemories(keep);
     });
     return () => {
       active = false;
@@ -414,7 +382,25 @@ export function FilmReelView({ locale }: FilmReelViewProps) {
         <div className="h-[22px] w-full film-sprocket-rail border-b border-[#d6aa60]/16" />
 
         <div className="px-4 sm:px-6 py-4 overflow-x-auto dock-scroll">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 min-w-0">
+          {memories.length === 0 ? (
+            <div className="py-16 sm:py-20 flex flex-col items-center justify-center gap-3 text-center">
+              <div className="w-12 h-12 rounded-full border border-[#d6aa60]/35 flex items-center justify-center text-[#e6b85c]/80">
+                <Film className="w-5 h-5" />
+              </div>
+              <p className="text-[14px] text-[#cbb7a6]">{t.emptyReel}</p>
+            </div>
+          ) : (
+            <div
+              className={`grid grid-cols-1 sm:grid-cols-2 ${
+                memories.length === 3
+                  ? 'lg:grid-cols-3'
+                  : memories.length === 2
+                    ? 'lg:grid-cols-2'
+                    : memories.length === 1
+                      ? 'lg:grid-cols-1 max-w-md mx-auto'
+                      : 'lg:grid-cols-4'
+              } gap-5 min-w-0`}
+            >
             {memories.map((mem, idx) => {
               const imgUrl = getMemoryImageSrc(mem);
               const frameNo = String(idx + 1).padStart(2, '0');
@@ -489,7 +475,8 @@ export function FilmReelView({ locale }: FilmReelViewProps) {
                 </article>
               );
             })}
-          </div>
+            </div>
+          )}
         </div>
 
         <div className="h-[22px] w-full film-sprocket-rail border-t border-[#d6aa60]/16" />
